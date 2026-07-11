@@ -1,0 +1,76 @@
+using Microsoft.EntityFrameworkCore;
+using Ovrix.Api.Domain;
+using Ovrix.Api.Security;
+
+namespace Ovrix.Api.Data;
+
+/// <summary>Seeds a runnable demo: one branch, UOMs, raw + finished items, a locked pizza recipe, opening stock, users.</summary>
+public static class DbSeeder
+{
+    public static async Task SeedAsync(AppDbContext db)
+    {
+        if (await db.Organisations.AnyAsync()) return;
+
+        var org = new Organisation { Name = "Ovrix Foods" };
+        var company = new Company { OrganisationId = org.Id, Name = "Ovrix Foods (Pvt) Ltd" };
+        var branch = new Branch { CompanyId = company.Id, Code = "BR01", Name = "Main Branch" };
+        var warehouse = new Warehouse { BranchId = branch.Id, Code = "WH01", Name = "Main Store", AllowNegativeStock = false };
+        db.AddRange(org, company, branch, warehouse);
+
+        var kg = new Uom { Code = "KG", Name = "Kilogram" };
+        var gm = new Uom { Code = "GM", Name = "Gram" };
+        var pcs = new Uom { Code = "PCS", Name = "Pieces" };
+        db.AddRange(kg, gm, pcs);
+
+        // Raw materials (costed by purchase cost).
+        var flour = Raw("RM-FLOUR", "Flour", kg.Id, 150m);
+        var cheese = Raw("RM-CHEESE", "Cheese", kg.Id, 900m);
+        var sauce = Raw("RM-SAUCE", "Pizza Sauce", kg.Id, 400m);
+        var box = new Item { Sku = "PK-BOX", NameEn = "Pizza Box", NameUr = "پیزا باکس", Type = ItemType.Packaging, StockUomId = pcs.Id, LatestCost = 25m, StandardCost = 25m, TrackStock = true };
+
+        // Finished product (costed by recipe).
+        var pizza = new Item { Sku = "FG-PIZZA-M", NameEn = "Margherita Pizza (M)", NameUr = "مارگریٹا پیزا", Type = ItemType.Finished, StockUomId = pcs.Id, SellingPrice = 950m, TaxRatePct = 16m, TrackStock = true };
+
+        // Resale item (costed by its own purchase cost, no recipe).
+        var cola = new Item { Sku = "RS-COLA", NameEn = "Cola 345ml", NameUr = "کولا", Type = ItemType.Resale, StockUomId = pcs.Id, SellingPrice = 120m, LatestCost = 70m, StandardCost = 70m, TaxRatePct = 16m, TrackStock = true };
+
+        db.AddRange(flour, cheese, sauce, box, pizza, cola);
+
+        // Locked recipe for the pizza (qty in the component's stock UOM).
+        var recipe = new Recipe
+        {
+            ItemId = pizza.Id,
+            Version = 1,
+            Status = RecipeStatus.Locked,
+            EffectiveFrom = DateTime.UtcNow.AddDays(-30),
+            ApprovedBy = "seed",
+            ApprovedAt = DateTime.UtcNow.AddDays(-30),
+        };
+        recipe.Lines.Add(new RecipeLine { RecipeId = recipe.Id, ComponentItemId = flour.Id, Qty = 0.250m, WastagePct = 5 });
+        recipe.Lines.Add(new RecipeLine { RecipeId = recipe.Id, ComponentItemId = cheese.Id, Qty = 0.150m, WastagePct = 3 });
+        recipe.Lines.Add(new RecipeLine { RecipeId = recipe.Id, ComponentItemId = sauce.Id, Qty = 0.080m, WastagePct = 2 });
+        recipe.Lines.Add(new RecipeLine { RecipeId = recipe.Id, ComponentItemId = box.Id, Qty = 1m, WastagePct = 0 });
+        db.Add(recipe);
+
+        // Opening stock (immutable ledger movements).
+        void Open(Item it, decimal qty) => db.StockMovements.Add(new StockMovement
+        {
+            ItemId = it.Id, WarehouseId = warehouse.Id, Type = MovementType.OpeningStock,
+            Qty = qty, UnitCost = it.LatestCost, SourceDocType = "Seed", BusinessDate = DateTime.UtcNow.AddDays(-30), CreatedBy = "seed"
+        });
+        Open(flour, 50); Open(cheese, 20); Open(sauce, 15); Open(box, 500); Open(cola, 200);
+
+        db.AddRange(
+            new AppUser { Username = "admin", FullName = "System Admin", Role = UserRole.Admin, PasswordHash = PasswordHasher.Hash("admin123"), BranchId = branch.Id },
+            new AppUser { Username = "cashier", FullName = "Front Cashier", Role = UserRole.Cashier, PasswordHash = PasswordHasher.Hash("cashier123"), BranchId = branch.Id }
+        );
+
+        await db.SaveChangesAsync();
+    }
+
+    private static Item Raw(string sku, string name, Guid uom, decimal cost) => new()
+    {
+        Sku = sku, NameEn = name, NameUr = name, Type = ItemType.RawMaterial,
+        StockUomId = uom, LatestCost = cost, StandardCost = cost, TrackStock = true
+    };
+}

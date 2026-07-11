@@ -1,0 +1,34 @@
+import { StrictMode, type ReactNode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { HashRouter, Routes, Route, Navigate } from 'react-router-dom'
+import './index.css'
+import { AuthProvider, useAuth } from './auth'
+import App from './App'
+import Login from './pages/Login'
+import Pos from './pages/Pos'
+import Products from './pages/Products'
+import Inventory from './pages/Inventory'
+import Sales from './pages/Sales'
+
+function Protected({ children }: { children: ReactNode }) {
+  const { session } = useAuth()
+  return session ? <>{children}</> : <Navigate to="/login" replace />
+}
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <AuthProvider>
+      <HashRouter>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route element={<Protected><App /></Protected>}>
+            <Route index element={<Pos />} />
+            <Route path="products" element={<Products />} />
+            <Route path="inventory" element={<Inventory />} />
+            <Route path="sales" element={<Sales />} />
+          </Route>
+        </Routes>
+      </HashRouter>
+    </AuthProvider>
+  </StrictMode>,
+)

@@ -1,0 +1,167 @@
+# Ovrix ESS — Food Industry ERP (MVP Slice)
+
+A modular-monolith ERP for restaurants / bakeries / central kitchens, built from the
+*Food Industry Comprehensive Software Requirements* and *Complete Technical Blueprint*.
+
+This repository is the **first runnable vertical slice**: Foundation + Recipe/Costing +
+Inventory + POS. It proves the blueprint's core business outcome — *selecting/selling a
+product computes its true cost and profit from a locked recipe, and automatically consumes
+stock through an immutable ledger*.
+
+> Full ERP scope (purchasing, production, tax engine, full accounting, offline POS sync,
+> multi-branch consolidation, dashboards) is ~140–220 person-months per the blueprint and is
+> **not** built here. See [Roadmap](#roadmap).
+
+---
+
+## Tech stack (matches blueprint §3, §27)
+
+| Layer            | Tech                                   | Notes |
+|------------------|----------------------------------------|-------|
+| Backend          | C# / ASP.NET Core on **.NET 10 LTS**   | Modular monolith, controllers |
+| ORM              | EF Core 10                             | Provider-swappable |
+| Database (dev)   | **SQLite** (`ovrix.db`, auto-created)  | Zero install |
+| Database (prod)  | **PostgreSQL** (Npgsql, config swap)   | System of record |
+| Frontend         | **React 19 + TypeScript + Vite**       | Tailwind CSS v4 |
+| Auth             | JWT bearer, PBKDF2 password hashing    | Role-based |
+
+---
+
+## Prerequisites
+
+- .NET SDK 10 (`dotnet --version` → 10.x)
+- Node.js 20+ (`node --version`)
+
+Already verified on this machine: dotnet 10.0.301, node v22.15.
+
+---
+
+## Run locally
+
+### One command (Windows)
+```powershell
+./run.ps1
+```
+Opens two windows (API + web). Then browse **http://localhost:5173**.
+
+### Manual (two terminals)
+```powershell
+# Terminal 1 — backend  (http://localhost:5159)
+cd src/Ovrix.Api
+dotnet run --launch-profile http
+
+# Terminal 2 — frontend (http://localhost:5173)
+cd src/ovrix-web
+npm install    # first time only
+npm run dev
+```
+
+The database is created and **seeded automatically** on first backend start
+(`ovrix.db` in `src/Ovrix.Api`).
+
+### Seed logins
+| User      | Password    | Role    |
+|-----------|-------------|---------|
+| `admin`   | `admin123`  | Admin   |
+| `cashier` | `cashier123`| Cashier |
+
+### Seeded demo data
+- Org → Company → **Main Branch** → **Main Store** warehouse (no negative stock).
+- Raw materials: Flour, Cheese, Pizza Sauce; Packaging: Pizza Box.
+- **Margherita Pizza (M)** — finished product with a **locked recipe v1**.
+- **Cola** — resale item (no recipe).
+- Opening stock loaded via ledger movements.
+
+---
+
+## What it demonstrates (blueprint acceptance criteria)
+
+| # | Area | Where |
+|---|------|-------|
+| 1 | **Recipe locking** — product shows true cost/profit from locked recipe | `Products & Costing` page · `GET /api/catalog/items/{id}/costing` |
+| 2 | **Auto stock consumption** — sale explodes recipe, deducts components | `POST /api/sales` → `SalePostingService` |
+| 5 | **Cash control** — shift open / blind close / difference | POS shift · `SalesController` |
+| — | **Immutable stock ledger** — balances derived from movements | `Inventory` page · `StockMovement` |
+| — | **Sale-time cost snapshot** — profit frozen at sale | `SaleLine.UnitCostSnapshot` |
+
+**Try it:** log in → POS → *Open shift* → tap Pizza + Cola → *Post sale*.
+Check **Inventory** (flour/cheese/sauce/box/cola all dropped by recipe qty) and **Sales**
+(cost + gross profit recorded).
+
+Worked example (seed): pizza unit cost = flour 0.25kg×1.05×150 + cheese 0.15×1.03×900 +
+sauce 0.08×1.02×400 + box 25 = **236.065**; sell 950 → margin **75.15%**.
+
+---
+
+## Switch to PostgreSQL
+
+1. Install PostgreSQL, create a `ovrix` database.
+2. Edit `src/Ovrix.Api/appsettings.json`:
+   ```json
+   "Database": { "Provider": "Postgres" },
+   "ConnectionStrings": {
+     "Postgres": "Host=localhost;Port=5432;Database=ovrix;Username=postgres;Password=YOURPASS"
+   }
+   ```
+3. Restart the API. (For production use EF migrations instead of the dev-time
+   `EnsureCreated` seeding — see [Known gaps](#known-gaps).)
+
+No code changes — `Program.cs` picks the provider from config.
+
+---
+
+## Project layout
+
+```
+Ovrix.sln
+src/
+  Ovrix.Api/                 ASP.NET Core backend
+    Domain/                  Entities (Common, Foundation, Catalog, Inventory, Sales)
+    Data/                    AppDbContext, DbSeeder
+    Services/                CostingService, StockService, SalePostingService
+    Controllers/             Auth, Org, Catalog, Inventory, Sales
+    Security/                PasswordHasher, JwtService
+    Program.cs               DI, provider swap, JWT, CORS, seed-on-startup
+  ovrix-web/                 React + TS + Vite + Tailwind
+    src/pages/               Login, Pos, Products, Inventory, Sales
+    src/api.ts, auth.tsx     Fetch wrapper + auth context
+```
+
+## API quick reference
+
+```
+POST /api/auth/login
+GET  /api/org/branches | /api/org/warehouses?branchId=
+GET  /api/catalog/items?sellable=true | ?type=
+GET  /api/catalog/items/{id}/costing
+POST /api/catalog/items | /api/catalog/recipes            (Admin/Manager)
+GET  /api/catalog/items/{id}/recipe
+GET  /api/inventory/balances?warehouseId=
+POST /api/inventory/adjust                                (Admin/Manager/StoreKeeper)
+POST /api/sales/shifts/open | /api/sales/shifts/{id}/close
+POST /api/sales | GET /api/sales | GET /api/sales/{id}
+```
+
+---
+
+## Roadmap
+Aligned to blueprint delivery phases (§23). Built = ✅.
+
+- ✅ Foundation: org/branch/warehouse, users, RBAC, JWT
+- ✅ Catalog: items, UOM, versioned/locked recipes, costing engine
+- ✅ Inventory: immutable ledger, balances, GRN/adjust, negative-stock guard
+- ✅ POS: channels, cart, tax, cost+profit snapshot, cash shift
+- ⬜ Purchasing: PR → RFQ → PO → GRN → invoice, 3-way match, landed cost
+- ⬜ Production / central kitchen: batches, yield, wastage variance
+- ⬜ Tax engine: configurable effective-dated rules, ledgers, returns
+- ⬜ Accounting: GL/AP/AR, posting matrix, statements
+- ⬜ Offline-first POS (SQLite) + sync dashboard
+- ⬜ Dashboards, alerts, BI, multi-branch consolidation
+
+## Known gaps (MVP shortcuts)
+- Uses `EnsureCreated` + startup seed, **not EF migrations** — add migrations before prod.
+- No approval/maker-checker workflow yet; recipe create locks immediately.
+- Payment is cash-assumed for cash-shift expected balance; no split tender persistence.
+- No accounting postings generated from sales yet (blueprint §15).
+- JWT signing key in `appsettings.json` is a dev placeholder — move to a secret store.
+- Transitive NuGet advisories on `Microsoft.OpenApi` / `SQLitePCLRaw` — bump before prod.

@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+/* Brand palette (blueprint green + gold). Exposes bg-brand, text-gold, etc. */
+@theme {
+  --color-brand: #0f5c4c;
+  --color-brand-dark: #0a4438;
+  --color-brand-light: #cfe3dd;
+  --color-gold: #c9a24a;
+  --color-ink: #1c2430;
+}
+
+body { margin: 0; }
