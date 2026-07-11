@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Ovrix.Api.Data;
 using Ovrix.Api.Domain;
 using Ovrix.Api.Dtos;
+using Ovrix.Api.Services;
 
 namespace Ovrix.Api.Controllers;
 
@@ -13,7 +14,8 @@ namespace Ovrix.Api.Controllers;
 public class InventoryController : ControllerBase
 {
     private readonly AppDbContext _db;
-    public InventoryController(AppDbContext db) => _db = db;
+    private readonly AccountingService _accounting;
+    public InventoryController(AppDbContext db, AccountingService accounting) { _db = db; _accounting = accounting; }
 
     /// <summary>Stock balances derived from the immutable ledger (blueprint 10.1).</summary>
     [HttpGet("balances")]
@@ -47,21 +49,42 @@ public class InventoryController : ControllerBase
     public async Task<IActionResult> Adjust(StockAdjustRequest r)
     {
         if (r.Qty == 0) return BadRequest(new { message = "Qty cannot be zero." });
+        var item = await _db.Items.FirstOrDefaultAsync(i => i.Id == r.ItemId);
+        if (item is null) return NotFound(new { message = "Item not found." });
+
+        // Valuation basis: explicit unit cost, else the item's latest cost.
+        var unitCost = r.UnitCost > 0 ? r.UnitCost : item.LatestCost;
+        var value = Math.Abs(r.Qty) * unitCost;
+
+        await using var tx = await _db.Database.BeginTransactionAsync();
+
         _db.StockMovements.Add(new StockMovement
         {
             ItemId = r.ItemId, WarehouseId = r.WarehouseId, Type = r.Type,
-            Qty = r.Qty, UnitCost = r.UnitCost, SourceDocType = "ManualAdjust",
+            Qty = r.Qty, UnitCost = unitCost, SourceDocType = "ManualAdjust",
             BusinessDate = DateTime.UtcNow, CreatedBy = User.Identity?.Name
         });
 
-        // GRN receipt refreshes the item latest cost (blueprint: purchase-price change recosts products).
+        // GRN receipt refreshes the item latest cost (purchase-price change recosts products).
         if (r.Type == MovementType.GrnReceipt && r.UnitCost > 0)
+            item.LatestCost = r.UnitCost;
+
+        // Accounting per POSTING_MATRIX.md §2-§5.
+        var postings = r.Type switch
         {
-            var item = await _db.Items.FirstOrDefaultAsync(i => i.Id == r.ItemId);
-            if (item is not null) item.LatestCost = r.UnitCost;
-        }
+            MovementType.GrnReceipt => new List<Posting> { new(Coa.Inventory, value, 0), new(Coa.AccountsPayable, 0, value) },
+            MovementType.OpeningStock => new List<Posting> { new(Coa.Inventory, value, 0), new(Coa.OpeningEquity, 0, value) },
+            MovementType.Wastage => new List<Posting> { new(Coa.WastageExpense, value, 0), new(Coa.Inventory, 0, value) },
+            MovementType.Adjustment => r.Qty > 0
+                ? new List<Posting> { new(Coa.Inventory, value, 0), new(Coa.InventoryAdjustment, 0, value) }
+                : new List<Posting> { new(Coa.InventoryAdjustment, value, 0), new(Coa.Inventory, 0, value) },
+            _ => new List<Posting>()
+        };
+        if (postings.Count > 0 && value > 0)
+            await _accounting.PostAsync($"{r.Type} {item.Sku}", "StockMovement", null, null, postings, User.Identity?.Name);
 
         await _db.SaveChangesAsync();
+        await tx.CommitAsync();
         return Ok(new { message = "Stock movement recorded." });
     }
 }

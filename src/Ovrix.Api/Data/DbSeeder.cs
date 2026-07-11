@@ -17,6 +17,21 @@ public static class DbSeeder
         var warehouse = new Warehouse { BranchId = branch.Id, Code = "WH01", Name = "Main Store", AllowNegativeStock = false };
         db.AddRange(org, company, branch, warehouse);
 
+        // Chart of Accounts (POSTING_MATRIX.md).
+        Account A(string code, string name, AccountType type) { var a = new Account { Code = code, Name = name, Type = type }; db.Accounts.Add(a); return a; }
+        var acInventory = A(Coa.Inventory, "Inventory", AccountType.Asset);
+        var acOpening = A(Coa.OpeningEquity, "Opening Balance Equity", AccountType.Equity);
+        A(Coa.Cash, "Cash on Hand", AccountType.Asset);
+        A(Coa.Bank, "Bank", AccountType.Asset);
+        A(Coa.AccountsReceivable, "Accounts Receivable", AccountType.Asset);
+        A(Coa.InputTax, "Input Tax (recoverable)", AccountType.Asset);
+        A(Coa.AccountsPayable, "Accounts Payable", AccountType.Liability);
+        A(Coa.OutputTax, "Output Tax Payable", AccountType.Liability);
+        A(Coa.SalesRevenue, "Sales Revenue", AccountType.Income);
+        A(Coa.Cogs, "Cost of Goods Sold", AccountType.Expense);
+        A(Coa.WastageExpense, "Wastage Expense", AccountType.Expense);
+        A(Coa.InventoryAdjustment, "Inventory Adjustment", AccountType.Expense);
+
         var kg = new Uom { Code = "KG", Name = "Kilogram" };
         var gm = new Uom { Code = "GM", Name = "Gram" };
         var pcs = new Uom { Code = "PCS", Name = "Pieces" };
@@ -59,6 +74,18 @@ public static class DbSeeder
             Qty = qty, UnitCost = it.LatestCost, SourceDocType = "Seed", BusinessDate = DateTime.UtcNow.AddDays(-30), CreatedBy = "seed"
         });
         Open(flour, 50); Open(cheese, 20); Open(sauce, 15); Open(box, 500); Open(cola, 200);
+
+        // Opening balance journal so the books balance from day one (Dr Inventory / Cr Opening Equity).
+        var openingValue = flour.LatestCost * 50 + cheese.LatestCost * 20 + sauce.LatestCost * 15
+                           + box.LatestCost * 500 + cola.LatestCost * 200;
+        var opening = new JournalEntry
+        {
+            Number = "JE-OPENING-0001", EntryDate = DateTime.UtcNow.AddDays(-30),
+            Memo = "Opening stock", DocumentType = "Seed", BranchId = branch.Id, CreatedBy = "seed",
+        };
+        opening.Lines.Add(new JournalLine { JournalEntryId = opening.Id, AccountId = acInventory.Id, Debit = openingValue, CreatedBy = "seed" });
+        opening.Lines.Add(new JournalLine { JournalEntryId = opening.Id, AccountId = acOpening.Id, Credit = openingValue, CreatedBy = "seed" });
+        db.JournalEntries.Add(opening);
 
         db.AddRange(
             new AppUser { Username = "admin", FullName = "System Admin", Role = UserRole.Admin, PasswordHash = PasswordHasher.Hash("admin123"), BranchId = branch.Id },

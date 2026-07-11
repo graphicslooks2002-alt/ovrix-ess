@@ -16,4 +16,22 @@ export interface Shift {
 export interface SaleSummary {
   id: string; number: string; channel: string; grandTotal: number; costTotal: number; grossProfit: number; postedAt: string
 }
+export interface TrialBalance {
+  rows: { code: string; name: string; type: string; debit: number; credit: number }[]
+  totalDebit: number; totalCredit: number
+}
+export interface AccountAmount { code: string; name: string; amount: number }
+export interface ProfitLoss {
+  income: AccountAmount[]; expense: AccountAmount[]
+  totalIncome: number; totalExpense: number; netProfit: number
+}
+export interface BalanceSheet {
+  assets: AccountAmount[]; liabilities: AccountAmount[]; equity: AccountAmount[]
+  retainedResult: number; totalAssets: number; totalLiabilitiesAndEquity: number; balanced: boolean
+}
+export interface Journal {
+  id: string; number: string; entryDate: string; memo: string; documentType: string
+  lines: { account: string; debit: number; credit: number }[]
+}
+
 export const money = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })

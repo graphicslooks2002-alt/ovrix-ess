@@ -24,6 +24,10 @@ public class AppDbContext : DbContext
     public DbSet<SaleOrder> SaleOrders => Set<SaleOrder>();
     public DbSet<SaleLine> SaleLines => Set<SaleLine>();
 
+    public DbSet<Account> Accounts => Set<Account>();
+    public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
+    public DbSet<JournalLine> JournalLines => Set<JournalLine>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         // Decimal precision — matters for money/qty across both SQLite and Postgres.
@@ -42,5 +46,10 @@ public class AppDbContext : DbContext
 
         b.Entity<Recipe>().HasMany(r => r.Lines).WithOne().HasForeignKey(l => l.RecipeId);
         b.Entity<SaleOrder>().HasMany(s => s.Lines).WithOne().HasForeignKey(l => l.SaleOrderId);
+
+        b.Entity<Account>().HasIndex(a => a.Code).IsUnique();
+        b.Entity<Account>().Ignore(a => a.IsDebitNormal);   // computed, not a column
+        b.Entity<JournalEntry>().HasIndex(j => j.Number).IsUnique();
+        b.Entity<JournalEntry>().HasMany(j => j.Lines).WithOne().HasForeignKey(l => l.JournalEntryId);
     }
 }

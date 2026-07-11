@@ -17,10 +17,11 @@ public class SalePostingService
     private readonly AppDbContext _db;
     private readonly CostingService _costing;
     private readonly StockService _stock;
+    private readonly AccountingService _accounting;
 
-    public SalePostingService(AppDbContext db, CostingService costing, StockService stock)
+    public SalePostingService(AppDbContext db, CostingService costing, StockService stock, AccountingService accounting)
     {
-        _db = db; _costing = costing; _stock = stock;
+        _db = db; _costing = costing; _stock = stock; _accounting = accounting;
     }
 
     public async Task<SaleOrder> PostAsync(PostSaleRequest req, string? userName)
@@ -121,6 +122,21 @@ public class SalePostingService
         }
 
         _db.SaleOrders.Add(order);
+
+        // Auto accounting (POSTING_MATRIX.md §1): revenue net of tax, inventory relieved at cost snapshot.
+        var netSale = order.SubTotal - order.DiscountTotal;
+        var postings = new List<Posting>
+        {
+            new(Coa.Cash, order.GrandTotal, 0),
+            new(Coa.SalesRevenue, 0, netSale),
+            new(Coa.OutputTax, 0, order.TaxTotal),
+        };
+        if (order.CostTotal != 0)
+        {
+            postings.Add(new Posting(Coa.Cogs, order.CostTotal, 0));
+            postings.Add(new Posting(Coa.Inventory, 0, order.CostTotal));
+        }
+        await _accounting.PostAsync($"POS sale {order.Number}", nameof(SaleOrder), order.Id, order.BranchId, postings, userName, asOf);
 
         if (req.CashShiftId is Guid shiftId)
         {

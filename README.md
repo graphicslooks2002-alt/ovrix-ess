@@ -81,7 +81,9 @@ The database is created and **seeded automatically** on first backend start
 | 1 | **Recipe locking** — product shows true cost/profit from locked recipe | `Products & Costing` page · `GET /api/catalog/items/{id}/costing` |
 | 2 | **Auto stock consumption** — sale explodes recipe, deducts components | `POST /api/sales` → `SalePostingService` |
 | 5 | **Cash control** — shift open / blind close / difference | POS shift · `SalesController` |
+| 6 | **Complete accounting** — auto double-entry → TB / P&L / Balance Sheet | `Accounting` page · `AccountingService` |
 | — | **Immutable stock ledger** — balances derived from movements | `Inventory` page · `StockMovement` |
+| — | **Immutable journal ledger** — every doc posts balanced Dr/Cr | `JournalEntry` · [POSTING_MATRIX.md](POSTING_MATRIX.md) |
 | — | **Sale-time cost snapshot** — profit frozen at sale | `SaleLine.UnitCostSnapshot` |
 
 **Try it:** log in → POS → *Open shift* → tap Pizza + Cola → *Post sale*.
@@ -103,8 +105,8 @@ sauce 0.08×1.02×400 + box 25 = **236.065**; sell 950 → margin **75.15%**.
      "Postgres": "Host=localhost;Port=5432;Database=ovrix;Username=postgres;Password=YOURPASS"
    }
    ```
-3. Restart the API. (For production use EF migrations instead of the dev-time
-   `EnsureCreated` seeding — see [Known gaps](#known-gaps).)
+3. Restart the API. Migrations were authored on SQLite; regenerate them for Postgres
+   (`dotnet ef migrations add InitPg`) before first run against Postgres.
 
 No code changes — `Program.cs` picks the provider from config.
 
@@ -114,16 +116,17 @@ No code changes — `Program.cs` picks the provider from config.
 
 ```
 Ovrix.sln
+POSTING_MATRIX.md            Accounting design: each event → Dr/Cr (blueprint §15.5)
 src/
   Ovrix.Api/                 ASP.NET Core backend
-    Domain/                  Entities (Common, Foundation, Catalog, Inventory, Sales)
-    Data/                    AppDbContext, DbSeeder
-    Services/                CostingService, StockService, SalePostingService
-    Controllers/             Auth, Org, Catalog, Inventory, Sales
+    Domain/                  Entities (Common, Foundation, Catalog, Inventory, Sales, Accounting)
+    Data/                    AppDbContext, DbSeeder, Migrations/
+    Services/                Costing, Stock, SalePosting, Accounting
+    Controllers/             Auth, Org, Catalog, Inventory, Sales, Accounting
     Security/                PasswordHasher, JwtService
-    Program.cs               DI, provider swap, JWT, CORS, seed-on-startup
+    Program.cs               DI, provider swap, JWT, CORS, migrate + seed on startup
   ovrix-web/                 React + TS + Vite + Tailwind
-    src/pages/               Login, Pos, Products, Inventory, Sales
+    src/pages/               Login, Pos, Products, Inventory, Sales, Accounting
     src/api.ts, auth.tsx     Fetch wrapper + auth context
 ```
 
@@ -140,6 +143,8 @@ GET  /api/inventory/balances?warehouseId=
 POST /api/inventory/adjust                                (Admin/Manager/StoreKeeper)
 POST /api/sales/shifts/open | /api/sales/shifts/{id}/close
 POST /api/sales | GET /api/sales | GET /api/sales/{id}
+GET  /api/accounting/accounts | /api/accounting/journals
+GET  /api/accounting/trial-balance | /api/accounting/profit-loss | /api/accounting/balance-sheet
 ```
 
 ---
@@ -151,17 +156,18 @@ Aligned to blueprint delivery phases (§23). Built = ✅.
 - ✅ Catalog: items, UOM, versioned/locked recipes, costing engine
 - ✅ Inventory: immutable ledger, balances, GRN/adjust, negative-stock guard
 - ✅ POS: channels, cart, tax, cost+profit snapshot, cash shift
+- ✅ Accounting: Chart of Accounts, posting matrix, immutable double-entry GL, Trial Balance, P&L, Balance Sheet
 - ⬜ Purchasing: PR → RFQ → PO → GRN → invoice, 3-way match, landed cost
 - ⬜ Production / central kitchen: batches, yield, wastage variance
 - ⬜ Tax engine: configurable effective-dated rules, ledgers, returns
-- ⬜ Accounting: GL/AP/AR, posting matrix, statements
+- ⬜ Accounting depth: AP/AR sub-ledgers, period close, fixed assets, consolidation
 - ⬜ Offline-first POS (SQLite) + sync dashboard
 - ⬜ Dashboards, alerts, BI, multi-branch consolidation
 
 ## Known gaps (MVP shortcuts)
-- Uses `EnsureCreated` + startup seed, **not EF migrations** — add migrations before prod.
 - No approval/maker-checker workflow yet; recipe create locks immediately.
-- Payment is cash-assumed for cash-shift expected balance; no split tender persistence.
-- No accounting postings generated from sales yet (blueprint §15).
+- Payment is cash-assumed (sale posts to Cash); no split tender / AR persistence yet.
+- Accounting has GL + statements but no AP/AR sub-ledgers, period close or reversal UI yet.
+- Tax is a flat per-item rate; the configurable effective-dated engine (§13) is not built.
 - JWT signing key in `appsettings.json` is a dev placeholder — move to a secret store.
 - Transitive NuGet advisories on `Microsoft.OpenApi` / `SQLitePCLRaw` — bump before prod.
