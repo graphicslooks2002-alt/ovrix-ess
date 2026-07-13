@@ -22,7 +22,10 @@ public static class DbSeeder
         var acInventory = A(Coa.Inventory, "Inventory", AccountType.Asset);
         var acOpening = A(Coa.OpeningEquity, "Opening Balance Equity", AccountType.Equity);
         A(Coa.Cash, "Cash on Hand", AccountType.Asset);
+        A(Coa.PettyCash, "Petty Cash", AccountType.Asset);
         A(Coa.Bank, "Bank", AccountType.Asset);
+        A(Coa.OwnerCapital, "Owner's Capital", AccountType.Equity);
+        A(Coa.OperatingExpense, "Operating Expense", AccountType.Expense);
         A(Coa.AccountsReceivable, "Accounts Receivable", AccountType.Asset);
         A(Coa.InputTax, "Input Tax (recoverable)", AccountType.Asset);
         A(Coa.AccountsPayable, "Accounts Payable", AccountType.Liability);

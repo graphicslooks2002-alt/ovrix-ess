@@ -6,6 +6,7 @@ public enum AccountType { Asset, Liability, Equity, Income, Expense }
 public static class Coa
 {
     public const string Cash = "1000";
+    public const string PettyCash = "1005";
     public const string Bank = "1010";
     public const string AccountsReceivable = "1100";
     public const string Inventory = "1200";
@@ -14,11 +15,13 @@ public static class Coa
     public const string Grni = "2050";
     public const string OutputTax = "2100";
     public const string OpeningEquity = "3000";
+    public const string OwnerCapital = "3100";
     public const string SalesRevenue = "4000";
     public const string Cogs = "5000";
     public const string WastageExpense = "5100";
     public const string InventoryAdjustment = "5200";
     public const string PriceVariance = "5300";
+    public const string OperatingExpense = "5400";
 }
 
 /// <summary>Chart of Accounts node (blueprint 15.2). Normal side derived from type.</summary>

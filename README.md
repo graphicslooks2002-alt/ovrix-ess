@@ -83,6 +83,9 @@ The database is created and **seeded automatically** on first backend start
 | 5 | **Cash control** — shift open / blind close / difference | POS shift · `SalesController` |
 | 6 | **Complete accounting** — auto double-entry → TB / P&L / Balance Sheet | `Accounting` page · `AccountingService` |
 | — | **Purchasing chain** — PO → GRN → invoice **three-way match** → payment | `Purchasing` page · `PurchasingService` |
+| 8 | **Audit trail** — immutable log of login, post, reverse, discount, voucher | `Audit` page · `AuditService` |
+| — | **Void / return** — reverse a posted sale (stock + journal rolled back) | `Sales` page · `SalePostingService.ReverseAsync` |
+| — | **Vouchers** — Cash/Bank Receipt & Payment, Journal → GL | `Vouchers` page · `VoucherService` |
 | — | **Immutable stock ledger** — balances derived from movements | `Inventory` page · `StockMovement` |
 | — | **Immutable journal ledger** — every doc posts balanced Dr/Cr | `JournalEntry` · [POSTING_MATRIX.md](POSTING_MATRIX.md) |
 | — | **Sale-time cost snapshot** — profit frozen at sale | `SaleLine.UnitCostSnapshot` |
@@ -125,14 +128,14 @@ Ovrix.sln
 POSTING_MATRIX.md            Accounting design: each event → Dr/Cr (blueprint §15.5)
 src/
   Ovrix.Api/                 ASP.NET Core backend
-    Domain/                  Entities (Common, Foundation, Catalog, Inventory, Sales, Accounting, Purchasing)
+    Domain/                  Entities (Common, Foundation, Catalog, Inventory, Sales, Accounting, Purchasing, Audit, Vouchers)
     Data/                    AppDbContext, DbSeeder, Migrations/
-    Services/                Costing, Stock, SalePosting, Accounting, Purchasing
-    Controllers/             Auth, Org, Catalog, Inventory, Sales, Accounting, Purchasing
+    Services/                Costing, Stock, SalePosting, Accounting, Purchasing, Audit, Voucher
+    Controllers/             Auth, Org, Catalog, Inventory, Sales, Accounting, Purchasing, Audit, Voucher
     Security/                PasswordHasher, JwtService
     Program.cs               DI, provider swap, JWT, CORS, migrate + seed on startup
   ovrix-web/                 React + TS + Vite + Tailwind
-    src/pages/               Login, Pos, Products, Inventory, Sales, Accounting, Purchasing
+    src/pages/               Login, Pos, Products, Inventory, Sales, Accounting, Purchasing, Vouchers, Audit
     src/api.ts, auth.tsx     Fetch wrapper + auth context
 ```
 
@@ -158,6 +161,9 @@ GET  /api/purchasing/orders | /api/purchasing/orders/{id} | /api/purchasing/orde
 POST /api/purchasing/grn            (post GRN → stock + GRNI)
 POST /api/purchasing/invoices       (three-way match → AP)
 POST /api/purchasing/payments       (pay supplier → clears AP)
+POST /api/sales/{id}/reverse        (void / full return; manager)
+GET  /api/vouchers | POST /api/vouchers          (cash/bank/journal → GL)
+GET  /api/audit?action=&take=       (immutable audit trail; Admin/Manager)
 ```
 
 ---
@@ -171,6 +177,7 @@ Aligned to blueprint delivery phases (§23). Built = ✅.
 - ✅ POS: channels, cart, tax, cost+profit snapshot, cash shift
 - ✅ Accounting: Chart of Accounts, posting matrix, immutable double-entry GL, Trial Balance, P&L, Balance Sheet
 - ✅ Purchasing: supplier, PO → GRN (GRNI clearing) → supplier invoice **three-way match** → payment; auto GL + price variance
+- ✅ Controls: immutable **audit trail**, sale **void/return** (reversing entries), **discount approval** limit, cash/bank/journal **vouchers**
 - ⬜ Purchasing depth: RFQ / rate comparison, landed cost allocation, supplier scorecard
 - ⬜ Production / central kitchen: batches, yield, wastage variance
 - ⬜ Tax engine: configurable effective-dated rules, ledgers, returns
@@ -181,8 +188,9 @@ Aligned to blueprint delivery phases (§23). Built = ✅.
 ## Known gaps (MVP shortcuts)
 - No maker-checker separation yet; same user can approve a PO they created.
 - Purchasing has three-way match but no RFQ/rate comparison, landed-cost allocation or supplier scorecard.
+- Sale reversal is full void only; partial line returns not yet supported.
 - Payment is cash-assumed on sales (posts to Cash); no split tender / customer AR persistence yet.
-- Accounting has GL + statements but no period close or reversal UI yet.
+- Accounting has GL + statements + reversals but no period close yet.
 - Tax is a flat per-item rate; the configurable effective-dated engine (§13) is not built.
 - Batch/expiry captured at GRN but FEFO consumption is not enforced.
 - JWT signing key in `appsettings.json` is a dev placeholder — move to a secret store.

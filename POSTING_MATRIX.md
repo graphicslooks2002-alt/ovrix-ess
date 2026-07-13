@@ -12,6 +12,7 @@ as purchasing, production, tax and cash modules land.
 | Code | Account                    | Type      | Normal |
 |------|----------------------------|-----------|--------|
 | 1000 | Cash on Hand               | Asset     | Debit  |
+| 1005 | Petty Cash                 | Asset     | Debit  |
 | 1010 | Bank                       | Asset     | Debit  |
 | 1100 | Accounts Receivable        | Asset     | Debit  |
 | 1200 | Inventory                  | Asset     | Debit  |
@@ -20,11 +21,13 @@ as purchasing, production, tax and cash modules land.
 | 2050 | Goods Received Not Invoiced| Liability | Credit |
 | 2100 | Output Tax Payable         | Liability | Credit |
 | 3000 | Opening Balance Equity     | Equity    | Credit |
+| 3100 | Owner's Capital            | Equity    | Credit |
 | 4000 | Sales Revenue              | Income    | Credit |
 | 5000 | Cost of Goods Sold         | Expense   | Debit  |
 | 5100 | Wastage Expense            | Expense   | Debit  |
 | 5200 | Inventory Adjustment       | Expense   | Debit  |
 | 5300 | Purchase Price Variance    | Expense   | Debit  |
+| 5400 | Operating Expense          | Expense   | Debit  |
 
 Normal balance rule: Asset & Expense increase on **Debit**; Liability, Equity & Income increase on **Credit**.
 
@@ -98,6 +101,31 @@ Dr 5300 Price Variance      (invGoods − poGoods)      -- if invoice dearer; ne
 Dr 2000 Accounts Payable    amount
    Cr 1000 Cash / 1010 Bank     amount
 ```
+
+## Sale reversal / void (blueprint §8.3)
+
+### 9. Void or full return of a posted sale (`SaleOrder` reversed)
+Posted docs are immutable, so a reversal posts the mirror of event #1 (swap every Dr/Cr) and puts stock
+back via `CustomerReturn` movements. The reversing journal links to the original via `ReversesEntryId`.
+```
+Dr 4000 Sales Revenue        netSale        (mirror of the sale)
+Dr 2100 Output Tax Payable   taxTotal
+   Cr 1000 Cash on Hand          grandTotal
+Dr 1200 Inventory            costTotal
+   Cr 5000 Cost of Goods Sold    costTotal
+```
+
+## Vouchers (blueprint §14.2)
+
+### 10. Cash / bank / journal voucher (`Voucher`)
+One balanced journal for the amount. The cash/bank leg is fixed by voucher type; the counter account is chosen.
+| Type | Debit | Credit |
+|------|-------|--------|
+| Cash Receipt | 1000 Cash | counter |
+| Cash Payment | counter | 1000 Cash |
+| Bank Receipt | 1010 Bank | counter |
+| Bank Payment | counter | 1010 Bank |
+| Journal | debit account | credit account |
 
 ## Controls (§15.4)
 - Journal will not save unless `Σ debit = Σ credit`.

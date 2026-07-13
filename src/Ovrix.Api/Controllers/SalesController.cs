@@ -64,10 +64,28 @@ public class SalesController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Post(PostSaleRequest req)
     {
+        // Managers/admins may authorise discounts above the cashier limit (§8.3).
+        var canApproveDiscount = User.IsInRole("Admin") || User.IsInRole("Manager");
         try
         {
-            var order = await _posting.PostAsync(req, User.Identity?.Name);
+            var order = await _posting.PostAsync(req, User.Identity?.Name, canApproveDiscount);
             return Ok(new { order.Id, order.Number, order.GrandTotal, order.CostTotal, order.GrossProfit });
+        }
+        catch (SaleException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    /// <summary>Void / full return of a posted sale — reverses stock + journal (§8.3). Manager only.</summary>
+    [HttpPost("{id}/reverse")]
+    [Authorize(Roles = "Admin,Manager")]
+    public async Task<IActionResult> Reverse(Guid id, ReverseRequest req)
+    {
+        try
+        {
+            var sale = await _posting.ReverseAsync(id, req.Reason ?? "no reason", User.Identity?.Name);
+            return Ok(new { sale.Id, sale.Number, Status = sale.Status.ToString() });
         }
         catch (SaleException ex)
         {
@@ -81,7 +99,7 @@ public class SalesController : ControllerBase
             .Where(s => branchId == null || s.BranchId == branchId)
             .OrderByDescending(s => s.PostedAt)
             .Take(100)
-            .Select(s => new { s.Id, s.Number, Channel = s.Channel.ToString(), s.GrandTotal, s.CostTotal, s.GrossProfit, s.PostedAt })
+            .Select(s => new { s.Id, s.Number, Channel = s.Channel.ToString(), Status = s.Status.ToString(), s.GrandTotal, s.CostTotal, s.GrossProfit, s.PostedAt })
             .ToListAsync());
 
     [HttpGet("{id}")]

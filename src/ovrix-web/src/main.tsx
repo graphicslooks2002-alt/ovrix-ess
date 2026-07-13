@@ -11,6 +11,8 @@ import Inventory from './pages/Inventory'
 import Sales from './pages/Sales'
 import Accounting from './pages/Accounting'
 import Purchasing from './pages/Purchasing'
+import Vouchers from './pages/Vouchers'
+import Audit from './pages/Audit'
 
 function Protected({ children }: { children: ReactNode }) {
   const { session } = useAuth()
@@ -30,6 +32,8 @@ createRoot(document.getElementById('root')!).render(
             <Route path="sales" element={<Sales />} />
             <Route path="purchasing" element={<Purchasing />} />
             <Route path="accounting" element={<Accounting />} />
+            <Route path="vouchers" element={<Vouchers />} />
+            <Route path="audit" element={<Audit />} />
           </Route>
         </Routes>
       </HashRouter>

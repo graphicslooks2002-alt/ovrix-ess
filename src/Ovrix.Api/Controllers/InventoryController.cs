@@ -15,7 +15,8 @@ public class InventoryController : ControllerBase
 {
     private readonly AppDbContext _db;
     private readonly AccountingService _accounting;
-    public InventoryController(AppDbContext db, AccountingService accounting) { _db = db; _accounting = accounting; }
+    private readonly AuditService _audit;
+    public InventoryController(AppDbContext db, AccountingService accounting, AuditService audit) { _db = db; _accounting = accounting; _audit = audit; }
 
     /// <summary>Stock balances derived from the immutable ledger (blueprint 10.1).</summary>
     [HttpGet("balances")]
@@ -83,6 +84,7 @@ public class InventoryController : ControllerBase
         if (postings.Count > 0 && value > 0)
             await _accounting.PostAsync($"{r.Type} {item.Sku}", "StockMovement", null, null, postings, User.Identity?.Name);
 
+        _audit.Add(User.Identity?.Name, $"Stock.{r.Type}", "StockMovement", r.ItemId, $"{item.Sku} qty {r.Qty} @ {unitCost}");
         await _db.SaveChangesAsync();
         await tx.CommitAsync();
         return Ok(new { message = "Stock movement recorded." });

@@ -14,8 +14,11 @@ export interface Shift {
   openedAt: string; closedAt: string | null; expectedCash: number | null; declaredCash: number | null; difference: number | null
 }
 export interface SaleSummary {
-  id: string; number: string; channel: string; grandTotal: number; costTotal: number; grossProfit: number; postedAt: string
+  id: string; number: string; channel: string; status: string; grandTotal: number; costTotal: number; grossProfit: number; postedAt: string
 }
+export interface AuditRow { id: string; at: string; user: string; action: string; entityType: string; summary: string }
+export interface AccountRow { id: string; code: string; name: string; type: string }
+export interface VoucherRow { id: string; number: string; type: string; date: string; amount: number; debitAccountCode: string; creditAccountCode: string; memo: string }
 export interface TrialBalance {
   rows: { code: string; name: string; type: string; debit: number; credit: number }[]
   totalDebit: number; totalCredit: number

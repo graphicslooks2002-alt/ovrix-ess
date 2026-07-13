@@ -24,6 +24,8 @@ export default function App() {
           <NavLink to="/purchasing" className={linkCls}>Purchasing</NavLink>
           <NavLink to="/sales" className={linkCls}>Sales</NavLink>
           <NavLink to="/accounting" className={linkCls}>Accounting</NavLink>
+          <NavLink to="/vouchers" className={linkCls}>Vouchers</NavLink>
+          <NavLink to="/audit" className={linkCls}>Audit</NavLink>
         </nav>
         <div className="border-t border-white/15 pt-3.5 text-[13px]">
           <div className="text-white font-semibold">{session?.fullName}</div>

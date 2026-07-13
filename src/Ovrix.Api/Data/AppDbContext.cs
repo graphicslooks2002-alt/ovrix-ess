@@ -38,6 +38,9 @@ public class AppDbContext : DbContext
     public DbSet<SupplierInvoiceLine> SupplierInvoiceLines => Set<SupplierInvoiceLine>();
     public DbSet<SupplierPayment> SupplierPayments => Set<SupplierPayment>();
 
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<Voucher> Vouchers => Set<Voucher>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         // Decimal precision — matters for money/qty across both SQLite and Postgres.
@@ -62,6 +65,8 @@ public class AppDbContext : DbContext
         b.Entity<JournalEntry>().HasIndex(j => j.Number).IsUnique();
         b.Entity<JournalEntry>().HasMany(j => j.Lines).WithOne().HasForeignKey(l => l.JournalEntryId);
 
+        b.Entity<AuditLog>().HasIndex(a => a.At);
+        b.Entity<Voucher>().HasIndex(v => v.Number).IsUnique();
         b.Entity<Supplier>().HasIndex(s => s.Code).IsUnique();
         b.Entity<PurchaseOrder>().HasIndex(p => p.Number).IsUnique();
         b.Entity<PurchaseOrder>().HasMany(p => p.Lines).WithOne().HasForeignKey(l => l.PurchaseOrderId);

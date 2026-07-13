@@ -7,6 +7,7 @@ public record LoginResponse(string Token, string Username, string FullName, stri
 
 public record OpenShiftRequest(Guid BranchId, decimal OpeningFloat);
 public record CloseShiftRequest(decimal DeclaredCash);
+public record ReverseRequest(string? Reason);
 
 public record SaleLineRequest(Guid ItemId, decimal Qty, decimal? UnitPrice, decimal LineDiscount);
 public record PostSaleRequest(
@@ -45,3 +46,6 @@ public record InvoiceLineRequest(Guid ItemId, decimal Qty, decimal UnitCost, dec
 public record CreateInvoiceRequest(Guid PurchaseOrderId, Guid GoodsReceiptId, bool ApproveException, List<InvoiceLineRequest>? Lines);
 
 public record PayRequest(Guid SupplierId, Guid? InvoiceId, decimal Amount, PaymentMethod Method);
+
+// ---- Vouchers (blueprint §14.2) ----
+public record CreateVoucherRequest(VoucherType Type, decimal Amount, string CounterAccountCode, string? OtherAccountCode, string Memo, Guid? BranchId);

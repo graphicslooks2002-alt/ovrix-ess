@@ -7,6 +7,8 @@ namespace Ovrix.Api.Services;
 
 public class SaleException : Exception { public SaleException(string m) : base(m) { } }
 
+public static class SaleRules { public const decimal DiscountLimitPct = 10m; }
+
 /// <summary>
 /// Posts a POS sale as one atomic transaction (blueprint 4, 7.7, 10.1):
 /// computes a permanent cost/profit snapshot, writes immutable stock consumption movements
@@ -18,16 +20,18 @@ public class SalePostingService
     private readonly CostingService _costing;
     private readonly StockService _stock;
     private readonly AccountingService _accounting;
+    private readonly AuditService _audit;
 
-    public SalePostingService(AppDbContext db, CostingService costing, StockService stock, AccountingService accounting)
+    public SalePostingService(AppDbContext db, CostingService costing, StockService stock, AccountingService accounting, AuditService audit)
     {
-        _db = db; _costing = costing; _stock = stock; _accounting = accounting;
+        _db = db; _costing = costing; _stock = stock; _accounting = accounting; _audit = audit;
     }
 
-    public async Task<SaleOrder> PostAsync(PostSaleRequest req, string? userName)
+    public async Task<SaleOrder> PostAsync(PostSaleRequest req, string? userName, bool discountApproved = false)
     {
         if (req.Lines is null || req.Lines.Count == 0)
             throw new SaleException("Sale has no lines.");
+        var discountOverride = false;
 
         var warehouse = await _db.Warehouses.FirstOrDefaultAsync(w => w.Id == req.WarehouseId)
             ?? throw new SaleException("Warehouse not found.");
@@ -57,6 +61,15 @@ public class SalePostingService
 
             var unitPrice = l.UnitPrice ?? item.SellingPrice;
             var gross = unitPrice * l.Qty;
+
+            // Discount above the cashier limit needs manager approval (blueprint §8.3).
+            if (l.LineDiscount > gross * SaleRules.DiscountLimitPct / 100m)
+            {
+                if (!discountApproved)
+                    throw new SaleException($"Discount on {item.NameEn} exceeds {SaleRules.DiscountLimitPct}% — needs manager approval.");
+                discountOverride = true;
+            }
+
             var net = gross - l.LineDiscount;
             var tax = decimal.Round(net * item.TaxRatePct / 100m, 4);
             var cost = await _costing.ComputeUnitCostAsync(item.Id, asOf);
@@ -137,6 +150,11 @@ public class SalePostingService
             postings.Add(new Posting(Coa.Inventory, 0, order.CostTotal));
         }
         await _accounting.PostAsync($"POS sale {order.Number}", nameof(SaleOrder), order.Id, order.BranchId, postings, userName, asOf);
+        _audit.Add(userName, "Sale.Post", nameof(SaleOrder), order.Id,
+            $"{order.Number} total {order.GrandTotal} profit {order.GrossProfit}", order.BranchId);
+        if (discountOverride)
+            _audit.Add(userName, "Sale.DiscountOverride", nameof(SaleOrder), order.Id,
+                $"{order.Number} discount {order.DiscountTotal} approved above {SaleRules.DiscountLimitPct}%", order.BranchId);
 
         if (req.CashShiftId is Guid shiftId)
         {
@@ -148,6 +166,46 @@ public class SalePostingService
         await _db.SaveChangesAsync();
         await tx.CommitAsync();
         return order;
+    }
+
+    /// <summary>
+    /// Reverse a posted sale (void / full return, blueprint §8.3). Posted docs are immutable, so this
+    /// negates the original stock movements, posts a reversing journal, and marks the sale Cancelled.
+    /// </summary>
+    public async Task<SaleOrder> ReverseAsync(Guid saleId, string reason, string? user)
+    {
+        var sale = await _db.SaleOrders.FirstOrDefaultAsync(s => s.Id == saleId)
+            ?? throw new SaleException("Sale not found.");
+        if (sale.Status != SaleStatus.Posted) throw new SaleException($"Sale is {sale.Status}, cannot reverse.");
+
+        var asOf = DateTime.UtcNow;
+        await using var tx = await _db.Database.BeginTransactionAsync();
+
+        // Put stock back: negate the original consumption movements.
+        var moves = await _db.StockMovements
+            .Where(m => m.SourceDocType == nameof(SaleOrder) && m.SourceDocId == sale.Id && m.Type == MovementType.SaleConsumption)
+            .ToListAsync();
+        foreach (var m in moves)
+            _db.StockMovements.Add(new StockMovement
+            {
+                ItemId = m.ItemId, WarehouseId = m.WarehouseId, Type = MovementType.CustomerReturn,
+                Qty = -m.Qty, UnitCost = m.UnitCost, SourceDocType = nameof(SaleOrder),
+                SourceDocId = sale.Id, BusinessDate = asOf, CreatedBy = user
+            });
+
+        await _accounting.ReverseDocumentAsync(nameof(SaleOrder), sale.Id, $"Reversal of {sale.Number}: {reason}", user, asOf);
+
+        if (sale.CashShiftId is Guid sid)
+        {
+            var shift = await _db.CashShifts.FirstOrDefaultAsync(s => s.Id == sid && s.Status == ShiftStatus.Open);
+            if (shift is not null) shift.ExpectedCash = (shift.ExpectedCash ?? shift.OpeningFloat) - sale.GrandTotal;
+        }
+
+        sale.Status = SaleStatus.Cancelled;
+        _audit.Add(user, "Sale.Reverse", nameof(SaleOrder), sale.Id, $"{sale.Number} reversed: {reason}", sale.BranchId);
+        await _db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return sale;
     }
 
     private async Task<string> NextNumberAsync(DateTime date)

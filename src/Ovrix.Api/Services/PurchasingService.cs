@@ -16,10 +16,11 @@ public class PurchasingService
     private const decimal TolerancePct = 2m;   // three-way match rate tolerance (§11.2)
     private readonly AppDbContext _db;
     private readonly AccountingService _accounting;
+    private readonly AuditService _audit;
 
-    public PurchasingService(AppDbContext db, AccountingService accounting)
+    public PurchasingService(AppDbContext db, AccountingService accounting, AuditService audit)
     {
-        _db = db; _accounting = accounting;
+        _db = db; _accounting = accounting; _audit = audit;
     }
 
     // ---- Purchase Order ----
@@ -53,6 +54,7 @@ public class PurchasingService
             var reqn = await _db.PurchaseRequisitions.FirstOrDefaultAsync(r => r.Id == rid);
             if (reqn is not null) reqn.Status = ReqStatus.Converted;
         }
+        _audit.Add(user, "PurchaseOrder.Create", nameof(PurchaseOrder), po.Id, $"{po.Number} total {po.GrandTotal}", po.BranchId);
         await _db.SaveChangesAsync();
         return po;
     }
@@ -63,6 +65,7 @@ public class PurchasingService
             ?? throw new PurchasingException("PO not found.");
         if (po.Status != PoStatus.Draft) throw new PurchasingException($"PO is {po.Status}, cannot approve.");
         po.Status = PoStatus.Approved;
+        _audit.Add(user, "PurchaseOrder.Approve", nameof(PurchaseOrder), po.Id, $"{po.Number} approved", po.BranchId);
         await _db.SaveChangesAsync();
     }
 
@@ -122,6 +125,7 @@ public class PurchasingService
         // Accounting §6: Dr Inventory / Cr GRNI.
         await _accounting.PostAsync($"GRN {grn.Number} vs {po.Number}", nameof(GoodsReceipt), grn.Id, po.BranchId,
             new List<Posting> { new(Coa.Inventory, value, 0), new(Coa.Grni, 0, value) }, user, asOf);
+        _audit.Add(user, "GoodsReceipt.Post", nameof(GoodsReceipt), grn.Id, $"{grn.Number} value {value}", po.BranchId);
 
         await _db.SaveChangesAsync();
         await tx.CommitAsync();
@@ -203,6 +207,8 @@ public class PurchasingService
         else if (diff < 0) postings.Add(new Posting(Coa.PriceVariance, 0, -diff));
 
         await _accounting.PostAsync($"Invoice {inv.Number} vs {po.Number}", nameof(SupplierInvoice), inv.Id, po.BranchId, postings, user, asOf);
+        _audit.Add(user, inv.MatchException ? "SupplierInvoice.PostException" : "SupplierInvoice.Post",
+            nameof(SupplierInvoice), inv.Id, $"{inv.Number} total {inv.GrandTotal}" + (inv.MatchException ? $" EXCEPTION: {inv.MatchNote}" : ""), po.BranchId);
 
         await _db.SaveChangesAsync();
         await tx.CommitAsync();
@@ -227,6 +233,7 @@ public class PurchasingService
         var cashAcc = req.Method == PaymentMethod.Bank ? Coa.Bank : Coa.Cash;
         await _accounting.PostAsync($"Supplier payment {pay.Number}", nameof(SupplierPayment), pay.Id, null,
             new List<Posting> { new(Coa.AccountsPayable, req.Amount, 0), new(cashAcc, 0, req.Amount) }, user, asOf);
+        _audit.Add(user, "SupplierPayment.Post", nameof(SupplierPayment), pay.Id, $"{pay.Number} amount {pay.Amount} via {pay.Method}");
 
         await _db.SaveChangesAsync();
         await tx.CommitAsync();

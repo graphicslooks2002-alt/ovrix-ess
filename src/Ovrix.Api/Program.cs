@@ -46,9 +46,11 @@ builder.Services.AddAuthorization();
 // ---- Business services ----
 builder.Services.AddScoped<CostingService>();
 builder.Services.AddScoped<StockService>();
+builder.Services.AddScoped<AuditService>();
 builder.Services.AddScoped<AccountingService>();
 builder.Services.AddScoped<SalePostingService>();
 builder.Services.AddScoped<PurchasingService>();
+builder.Services.AddScoped<VoucherService>();
 
 // ---- Web ----
 builder.Services.AddControllers();

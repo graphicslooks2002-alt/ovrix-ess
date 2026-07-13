@@ -58,6 +58,29 @@ public class AccountingService
         return entry;
     }
 
+    /// <summary>
+    /// Post a reversing entry for a document's journal (blueprint §15.4: correct via reversal, never edit).
+    /// Swaps debit/credit of the original lines and links back via ReversesEntryId. Does not SaveChanges.
+    /// </summary>
+    public async Task<JournalEntry?> ReverseDocumentAsync(string docType, Guid docId, string memo, string? user, DateTime? date = null)
+    {
+        var original = await _db.JournalEntries.Include(j => j.Lines)
+            .FirstOrDefaultAsync(j => j.DocumentType == docType && j.DocumentId == docId && j.ReversesEntryId == null);
+        if (original is null) return null;
+
+        var when = date ?? DateTime.UtcNow;
+        var rev = new JournalEntry
+        {
+            Number = await NextNumberAsync(when), EntryDate = when, Memo = memo,
+            DocumentType = docType, DocumentId = docId, BranchId = original.BranchId,
+            ReversesEntryId = original.Id, CreatedBy = user,
+        };
+        foreach (var l in original.Lines)
+            rev.Lines.Add(new JournalLine { JournalEntryId = rev.Id, AccountId = l.AccountId, Debit = l.Credit, Credit = l.Debit, CreatedBy = user });
+        _db.JournalEntries.Add(rev);
+        return rev;
+    }
+
     private async Task<string> NextNumberAsync(DateTime date)
     {
         var day = date.ToString("yyyyMMdd");
