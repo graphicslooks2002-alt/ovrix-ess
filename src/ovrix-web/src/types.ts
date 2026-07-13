@@ -34,4 +34,14 @@ export interface Journal {
   lines: { account: string; debit: number; credit: number }[]
 }
 
+export interface Supplier { id: string; code: string; name: string; phone: string; paymentTermsDays: number; taxRatePct: number }
+export interface PoSummary { id: string; number: string; supplier: string; status: string; grandTotal: number; orderDate: string }
+export interface PoLine { id: string; itemId: string; item: string; qty: number; unitCost: number; taxRatePct: number; receivedQty: number; lineTotal: number }
+export interface PoDetail {
+  id: string; number: string; supplier: string; supplierId: string; status: string; warehouseId: string
+  subTotal: number; taxTotal: number; grandTotal: number; orderDate: string; lines: PoLine[]
+}
+export interface Receipt { id: string; number: string; status: string; receiptDate: string }
+export interface SupplierLedger { invoiced: number; paid: number; outstanding: number }
+
 export const money = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })

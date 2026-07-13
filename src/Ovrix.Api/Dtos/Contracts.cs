@@ -26,3 +26,22 @@ public record RecipeLineRequest(Guid ComponentItemId, decimal Qty, decimal Wasta
 public record CreateRecipeRequest(Guid ItemId, DateTime EffectiveFrom, List<RecipeLineRequest> Lines);
 
 public record StockAdjustRequest(Guid ItemId, Guid WarehouseId, decimal Qty, MovementType Type, decimal UnitCost);
+
+// ---- Purchasing (blueprint §11) ----
+public record CreateSupplierRequest(string Code, string Name, string Phone, int PaymentTermsDays, decimal TaxRatePct);
+
+public record ReqLineRequest(Guid ItemId, decimal Qty);
+public record CreateRequisitionRequest(Guid BranchId, DateTime RequiredDate, string Notes, List<ReqLineRequest> Lines);
+
+public record PoLineRequest(Guid ItemId, decimal Qty, decimal UnitCost, decimal TaxRatePct);
+public record CreatePoRequest(
+    Guid SupplierId, Guid BranchId, Guid WarehouseId, Guid? RequisitionId,
+    DateTime? ExpectedDate, string Notes, List<PoLineRequest> Lines);
+
+public record GrnLineRequest(Guid PurchaseOrderLineId, Guid ItemId, decimal Qty, decimal UnitCost, string? BatchNo, DateTime? ExpiryDate);
+public record CreateGrnRequest(Guid PurchaseOrderId, Guid WarehouseId, List<GrnLineRequest> Lines);
+
+public record InvoiceLineRequest(Guid ItemId, decimal Qty, decimal UnitCost, decimal TaxRatePct);
+public record CreateInvoiceRequest(Guid PurchaseOrderId, Guid GoodsReceiptId, bool ApproveException, List<InvoiceLineRequest>? Lines);
+
+public record PayRequest(Guid SupplierId, Guid? InvoiceId, decimal Amount, PaymentMethod Method);

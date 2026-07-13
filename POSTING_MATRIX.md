@@ -17,12 +17,14 @@ as purchasing, production, tax and cash modules land.
 | 1200 | Inventory                  | Asset     | Debit  |
 | 1300 | Input Tax (recoverable)    | Asset     | Debit  |
 | 2000 | Accounts Payable           | Liability | Credit |
+| 2050 | Goods Received Not Invoiced| Liability | Credit |
 | 2100 | Output Tax Payable         | Liability | Credit |
 | 3000 | Opening Balance Equity     | Equity    | Credit |
 | 4000 | Sales Revenue              | Income    | Credit |
 | 5000 | Cost of Goods Sold         | Expense   | Debit  |
 | 5100 | Wastage Expense            | Expense   | Debit  |
 | 5200 | Inventory Adjustment       | Expense   | Debit  |
+| 5300 | Purchase Price Variance    | Expense   | Debit  |
 
 Normal balance rule: Asset & Expense increase on **Debit**; Liability, Equity & Income increase on **Credit**.
 
@@ -40,8 +42,8 @@ Dr 5000 Cost of Goods Sold  costTotal
 ```
 Two balanced blocks in one entry. Revenue recognised net of tax; inventory relieved at cost snapshot (§7.7).
 
-### 2. Goods Received (`StockMovement` type `GrnReceipt`)
-Assumed on credit (supplier payable). Value = qty × unit cost.
+### 2. Quick Goods Received without PO (`StockMovement` type `GrnReceipt`, Inventory page)
+Ad-hoc receipt on credit, no purchase order. Value = qty × unit cost.
 
 ```
 Dr 1200 Inventory           qty × unitCost
@@ -66,6 +68,35 @@ Gain or loss vs book. Sign of qty decides direction.
 ```
 increase:  Dr 1200 Inventory / Cr 5200 Inventory Adjustment
 decrease:  Dr 5200 Inventory Adjustment / Cr 1200 Inventory
+```
+
+## Purchasing chain (blueprint §11) — three-way match
+
+Controlled flow: **Purchase Requisition → PO (approved) → GRN → Supplier Invoice (3-way match) → Payment.**
+A GRN receives goods before the invoice arrives, so it credits a **GRNI clearing** account, not AP.
+The invoice clears GRNI and raises the real payable; any rate difference vs PO goes to **Price Variance**.
+
+### 6. Goods Receipt against PO (`GoodsReceipt` posted)
+Value = received qty × PO unit cost. Also raises stock (`StockMovement` GrnReceipt) and refreshes item latest cost.
+```
+Dr 1200 Inventory           recvQty × poCost
+   Cr 2050 GRNI                 recvQty × poCost
+```
+
+### 7. Supplier Invoice, three-way matched (`SupplierInvoice` posted)
+Compares PO vs GRN vs invoice within tolerance (default 2%); a breach needs an authorised exception (§11.2).
+`invGoods` = invoice qty × invoice cost, `poGoods` = matched qty × PO cost, `tax` = invoice tax.
+```
+Dr 2050 GRNI                poGoods
+Dr 1300 Input Tax           tax
+Dr 5300 Price Variance      (invGoods − poGoods)      -- if invoice dearer; negative posts as credit
+   Cr 2000 Accounts Payable     invGoods + tax
+```
+
+### 8. Supplier Payment (`SupplierPayment`)
+```
+Dr 2000 Accounts Payable    amount
+   Cr 1000 Cash / 1010 Bank     amount
 ```
 
 ## Controls (§15.4)

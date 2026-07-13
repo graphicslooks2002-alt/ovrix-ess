@@ -48,6 +48,7 @@ builder.Services.AddScoped<CostingService>();
 builder.Services.AddScoped<StockService>();
 builder.Services.AddScoped<AccountingService>();
 builder.Services.AddScoped<SalePostingService>();
+builder.Services.AddScoped<PurchasingService>();
 
 // ---- Web ----
 builder.Services.AddControllers();

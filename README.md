@@ -82,6 +82,7 @@ The database is created and **seeded automatically** on first backend start
 | 2 | **Auto stock consumption** — sale explodes recipe, deducts components | `POST /api/sales` → `SalePostingService` |
 | 5 | **Cash control** — shift open / blind close / difference | POS shift · `SalesController` |
 | 6 | **Complete accounting** — auto double-entry → TB / P&L / Balance Sheet | `Accounting` page · `AccountingService` |
+| — | **Purchasing chain** — PO → GRN → invoice **three-way match** → payment | `Purchasing` page · `PurchasingService` |
 | — | **Immutable stock ledger** — balances derived from movements | `Inventory` page · `StockMovement` |
 | — | **Immutable journal ledger** — every doc posts balanced Dr/Cr | `JournalEntry` · [POSTING_MATRIX.md](POSTING_MATRIX.md) |
 | — | **Sale-time cost snapshot** — profit frozen at sale | `SaleLine.UnitCostSnapshot` |
@@ -92,6 +93,11 @@ Check **Inventory** (flour/cheese/sauce/box/cola all dropped by recipe qty) and 
 
 Worked example (seed): pizza unit cost = flour 0.25kg×1.05×150 + cheese 0.15×1.03×900 +
 sauce 0.08×1.02×400 + box 25 = **236.065**; sell 950 → margin **75.15%**.
+
+**Purchasing flow:** Purchasing → New PO (supplier *Fresh Foods*, add flour) → Open → *Approve*
+→ *Receive goods* (stock rises, books to GRNI) → *Post invoice* (three-way match → AP) → *Pay
+outstanding*. Tick the exception box to authorise a rate/qty tolerance breach. Every step posts
+balanced journals — watch the **Accounting** tab stay balanced.
 
 ---
 
@@ -119,14 +125,14 @@ Ovrix.sln
 POSTING_MATRIX.md            Accounting design: each event → Dr/Cr (blueprint §15.5)
 src/
   Ovrix.Api/                 ASP.NET Core backend
-    Domain/                  Entities (Common, Foundation, Catalog, Inventory, Sales, Accounting)
+    Domain/                  Entities (Common, Foundation, Catalog, Inventory, Sales, Accounting, Purchasing)
     Data/                    AppDbContext, DbSeeder, Migrations/
-    Services/                Costing, Stock, SalePosting, Accounting
-    Controllers/             Auth, Org, Catalog, Inventory, Sales, Accounting
+    Services/                Costing, Stock, SalePosting, Accounting, Purchasing
+    Controllers/             Auth, Org, Catalog, Inventory, Sales, Accounting, Purchasing
     Security/                PasswordHasher, JwtService
     Program.cs               DI, provider swap, JWT, CORS, migrate + seed on startup
   ovrix-web/                 React + TS + Vite + Tailwind
-    src/pages/               Login, Pos, Products, Inventory, Sales, Accounting
+    src/pages/               Login, Pos, Products, Inventory, Sales, Accounting, Purchasing
     src/api.ts, auth.tsx     Fetch wrapper + auth context
 ```
 
@@ -145,6 +151,13 @@ POST /api/sales/shifts/open | /api/sales/shifts/{id}/close
 POST /api/sales | GET /api/sales | GET /api/sales/{id}
 GET  /api/accounting/accounts | /api/accounting/journals
 GET  /api/accounting/trial-balance | /api/accounting/profit-loss | /api/accounting/balance-sheet
+GET  /api/purchasing/suppliers | POST /api/purchasing/suppliers
+GET  /api/purchasing/suppliers/{id}/ledger
+POST /api/purchasing/orders | POST /api/purchasing/orders/{id}/approve
+GET  /api/purchasing/orders | /api/purchasing/orders/{id} | /api/purchasing/orders/{id}/receipts
+POST /api/purchasing/grn            (post GRN → stock + GRNI)
+POST /api/purchasing/invoices       (three-way match → AP)
+POST /api/purchasing/payments       (pay supplier → clears AP)
 ```
 
 ---
@@ -157,7 +170,8 @@ Aligned to blueprint delivery phases (§23). Built = ✅.
 - ✅ Inventory: immutable ledger, balances, GRN/adjust, negative-stock guard
 - ✅ POS: channels, cart, tax, cost+profit snapshot, cash shift
 - ✅ Accounting: Chart of Accounts, posting matrix, immutable double-entry GL, Trial Balance, P&L, Balance Sheet
-- ⬜ Purchasing: PR → RFQ → PO → GRN → invoice, 3-way match, landed cost
+- ✅ Purchasing: supplier, PO → GRN (GRNI clearing) → supplier invoice **three-way match** → payment; auto GL + price variance
+- ⬜ Purchasing depth: RFQ / rate comparison, landed cost allocation, supplier scorecard
 - ⬜ Production / central kitchen: batches, yield, wastage variance
 - ⬜ Tax engine: configurable effective-dated rules, ledgers, returns
 - ⬜ Accounting depth: AP/AR sub-ledgers, period close, fixed assets, consolidation
@@ -165,9 +179,11 @@ Aligned to blueprint delivery phases (§23). Built = ✅.
 - ⬜ Dashboards, alerts, BI, multi-branch consolidation
 
 ## Known gaps (MVP shortcuts)
-- No approval/maker-checker workflow yet; recipe create locks immediately.
-- Payment is cash-assumed (sale posts to Cash); no split tender / AR persistence yet.
-- Accounting has GL + statements but no AP/AR sub-ledgers, period close or reversal UI yet.
+- No maker-checker separation yet; same user can approve a PO they created.
+- Purchasing has three-way match but no RFQ/rate comparison, landed-cost allocation or supplier scorecard.
+- Payment is cash-assumed on sales (posts to Cash); no split tender / customer AR persistence yet.
+- Accounting has GL + statements but no period close or reversal UI yet.
 - Tax is a flat per-item rate; the configurable effective-dated engine (§13) is not built.
+- Batch/expiry captured at GRN but FEFO consumption is not enforced.
 - JWT signing key in `appsettings.json` is a dev placeholder — move to a secret store.
 - Transitive NuGet advisories on `Microsoft.OpenApi` / `SQLitePCLRaw` — bump before prod.

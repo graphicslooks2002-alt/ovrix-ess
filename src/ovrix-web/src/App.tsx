@@ -21,6 +21,7 @@ export default function App() {
           <NavLink to="/" end className={linkCls}>POS</NavLink>
           <NavLink to="/products" className={linkCls}>Products &amp; Costing</NavLink>
           <NavLink to="/inventory" className={linkCls}>Inventory</NavLink>
+          <NavLink to="/purchasing" className={linkCls}>Purchasing</NavLink>
           <NavLink to="/sales" className={linkCls}>Sales</NavLink>
           <NavLink to="/accounting" className={linkCls}>Accounting</NavLink>
         </nav>

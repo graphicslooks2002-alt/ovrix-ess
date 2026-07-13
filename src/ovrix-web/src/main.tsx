@@ -10,6 +10,7 @@ import Products from './pages/Products'
 import Inventory from './pages/Inventory'
 import Sales from './pages/Sales'
 import Accounting from './pages/Accounting'
+import Purchasing from './pages/Purchasing'
 
 function Protected({ children }: { children: ReactNode }) {
   const { session } = useAuth()
@@ -27,6 +28,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="products" element={<Products />} />
             <Route path="inventory" element={<Inventory />} />
             <Route path="sales" element={<Sales />} />
+            <Route path="purchasing" element={<Purchasing />} />
             <Route path="accounting" element={<Accounting />} />
           </Route>
         </Routes>

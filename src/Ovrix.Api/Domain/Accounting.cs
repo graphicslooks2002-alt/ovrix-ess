@@ -11,12 +11,14 @@ public static class Coa
     public const string Inventory = "1200";
     public const string InputTax = "1300";
     public const string AccountsPayable = "2000";
+    public const string Grni = "2050";
     public const string OutputTax = "2100";
     public const string OpeningEquity = "3000";
     public const string SalesRevenue = "4000";
     public const string Cogs = "5000";
     public const string WastageExpense = "5100";
     public const string InventoryAdjustment = "5200";
+    public const string PriceVariance = "5300";
 }
 
 /// <summary>Chart of Accounts node (blueprint 15.2). Normal side derived from type.</summary>

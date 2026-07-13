@@ -26,11 +26,13 @@ public static class DbSeeder
         A(Coa.AccountsReceivable, "Accounts Receivable", AccountType.Asset);
         A(Coa.InputTax, "Input Tax (recoverable)", AccountType.Asset);
         A(Coa.AccountsPayable, "Accounts Payable", AccountType.Liability);
+        A(Coa.Grni, "Goods Received Not Invoiced", AccountType.Liability);
         A(Coa.OutputTax, "Output Tax Payable", AccountType.Liability);
         A(Coa.SalesRevenue, "Sales Revenue", AccountType.Income);
         A(Coa.Cogs, "Cost of Goods Sold", AccountType.Expense);
         A(Coa.WastageExpense, "Wastage Expense", AccountType.Expense);
         A(Coa.InventoryAdjustment, "Inventory Adjustment", AccountType.Expense);
+        A(Coa.PriceVariance, "Purchase Price Variance", AccountType.Expense);
 
         var kg = new Uom { Code = "KG", Name = "Kilogram" };
         var gm = new Uom { Code = "GM", Name = "Gram" };
@@ -91,6 +93,8 @@ public static class DbSeeder
             new AppUser { Username = "admin", FullName = "System Admin", Role = UserRole.Admin, PasswordHash = PasswordHasher.Hash("admin123"), BranchId = branch.Id },
             new AppUser { Username = "cashier", FullName = "Front Cashier", Role = UserRole.Cashier, PasswordHash = PasswordHasher.Hash("cashier123"), BranchId = branch.Id }
         );
+
+        db.Suppliers.Add(new Supplier { Code = "SUP01", Name = "Fresh Foods Distributors", Phone = "0300-1234567", PaymentTermsDays = 30, TaxRatePct = 16 });
 
         await db.SaveChangesAsync();
     }

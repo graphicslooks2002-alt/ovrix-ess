@@ -28,6 +28,16 @@ public class AppDbContext : DbContext
     public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
     public DbSet<JournalLine> JournalLines => Set<JournalLine>();
 
+    public DbSet<Supplier> Suppliers => Set<Supplier>();
+    public DbSet<PurchaseRequisition> PurchaseRequisitions => Set<PurchaseRequisition>();
+    public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
+    public DbSet<PurchaseOrderLine> PurchaseOrderLines => Set<PurchaseOrderLine>();
+    public DbSet<GoodsReceipt> GoodsReceipts => Set<GoodsReceipt>();
+    public DbSet<GrnLine> GrnLines => Set<GrnLine>();
+    public DbSet<SupplierInvoice> SupplierInvoices => Set<SupplierInvoice>();
+    public DbSet<SupplierInvoiceLine> SupplierInvoiceLines => Set<SupplierInvoiceLine>();
+    public DbSet<SupplierPayment> SupplierPayments => Set<SupplierPayment>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         // Decimal precision — matters for money/qty across both SQLite and Postgres.
@@ -51,5 +61,14 @@ public class AppDbContext : DbContext
         b.Entity<Account>().Ignore(a => a.IsDebitNormal);   // computed, not a column
         b.Entity<JournalEntry>().HasIndex(j => j.Number).IsUnique();
         b.Entity<JournalEntry>().HasMany(j => j.Lines).WithOne().HasForeignKey(l => l.JournalEntryId);
+
+        b.Entity<Supplier>().HasIndex(s => s.Code).IsUnique();
+        b.Entity<PurchaseOrder>().HasIndex(p => p.Number).IsUnique();
+        b.Entity<PurchaseOrder>().HasMany(p => p.Lines).WithOne().HasForeignKey(l => l.PurchaseOrderId);
+        b.Entity<PurchaseRequisition>().HasMany(p => p.Lines).WithOne().HasForeignKey(l => l.PurchaseRequisitionId);
+        b.Entity<GoodsReceipt>().HasIndex(g => g.Number).IsUnique();
+        b.Entity<GoodsReceipt>().HasMany(g => g.Lines).WithOne().HasForeignKey(l => l.GoodsReceiptId);
+        b.Entity<SupplierInvoice>().HasIndex(i => i.Number).IsUnique();
+        b.Entity<SupplierInvoice>().HasMany(i => i.Lines).WithOne().HasForeignKey(l => l.SupplierInvoiceId);
     }
 }
