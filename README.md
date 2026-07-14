@@ -86,6 +86,7 @@ The database is created and **seeded automatically** on first backend start
 | 8 | **Audit trail** — immutable log of login, post, reverse, discount, voucher | `Audit` page · `AuditService` |
 | — | **Void / return** — reverse a posted sale (stock + journal rolled back) | `Sales` page · `SalePostingService.ReverseAsync` |
 | — | **Vouchers** — Cash/Bank Receipt & Payment, Journal → GL | `Vouchers` page · `VoucherService` |
+| 4 | **Batch/expiry FEFO** — sales consume earliest-expiry batch, expired blocked | `Inventory` page · `StockService.AllocateFefoAsync` |
 | — | **Immutable stock ledger** — balances derived from movements | `Inventory` page · `StockMovement` |
 | — | **Immutable journal ledger** — every doc posts balanced Dr/Cr | `JournalEntry` · [POSTING_MATRIX.md](POSTING_MATRIX.md) |
 | — | **Sale-time cost snapshot** — profit frozen at sale | `SaleLine.UnitCostSnapshot` |
@@ -149,6 +150,7 @@ GET  /api/catalog/items/{id}/costing
 POST /api/catalog/items | /api/catalog/recipes            (Admin/Manager)
 GET  /api/catalog/items/{id}/recipe
 GET  /api/inventory/balances?warehouseId=
+GET  /api/inventory/batches?warehouseId=&nearDays=        (batch on-hand + FEFO status)
 POST /api/inventory/adjust                                (Admin/Manager/StoreKeeper)
 POST /api/sales/shifts/open | /api/sales/shifts/{id}/close
 POST /api/sales | GET /api/sales | GET /api/sales/{id}
@@ -178,6 +180,7 @@ Aligned to blueprint delivery phases (§23). Built = ✅.
 - ✅ Accounting: Chart of Accounts, posting matrix, immutable double-entry GL, Trial Balance, P&L, Balance Sheet
 - ✅ Purchasing: supplier, PO → GRN (GRNI clearing) → supplier invoice **three-way match** → payment; auto GL + price variance
 - ✅ Controls: immutable **audit trail**, sale **void/return** (reversing entries), **discount approval** limit, cash/bank/journal **vouchers**
+- ✅ Batch/expiry: batch-tagged stock ledger, **FEFO** consumption, expired-batch block, near-expiry status
 - ⬜ Purchasing depth: RFQ / rate comparison, landed cost allocation, supplier scorecard
 - ⬜ Production / central kitchen: batches, yield, wastage variance
 - ⬜ Tax engine: configurable effective-dated rules, ledgers, returns
@@ -192,6 +195,5 @@ Aligned to blueprint delivery phases (§23). Built = ✅.
 - Payment is cash-assumed on sales (posts to Cash); no split tender / customer AR persistence yet.
 - Accounting has GL + statements + reversals but no period close yet.
 - Tax is a flat per-item rate; the configurable effective-dated engine (§13) is not built.
-- Batch/expiry captured at GRN but FEFO consumption is not enforced.
 - JWT signing key in `appsettings.json` is a dev placeholder — move to a secret store.
 - Transitive NuGet advisories on `Microsoft.OpenApi` / `SQLitePCLRaw` — bump before prod.

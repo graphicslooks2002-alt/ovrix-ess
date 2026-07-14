@@ -106,32 +106,32 @@ public class SalePostingService
 
         await using var tx = await _db.Database.BeginTransactionAsync();
 
-        // Enforce negative-stock policy, then write immutable issue movements.
+        // Issue stock FEFO across batches (blueprint §10.2): earliest expiry first, expired blocked.
         foreach (var (itemId, qty) in consumption)
         {
-            if (!warehouse.AllowNegativeStock)
+            var it = await _db.Items.FirstAsync(i => i.Id == itemId);
+            List<FefoAllocation> allocations;
+            try
             {
-                var bal = await _stock.BalanceAsync(itemId, warehouse.Id);
-                if (bal < qty)
-                {
-                    var it = await _db.Items.FirstAsync(i => i.Id == itemId);
-                    throw new SaleException(
-                        $"Insufficient stock for {it.NameEn}: need {qty}, have {bal} in {warehouse.Name}.");
-                }
+                allocations = await _stock.AllocateFefoAsync(itemId, warehouse.Id, qty, asOf, warehouse.AllowNegativeStock, it.NameEn);
             }
-            var unitCost = (await _costing.ComputeUnitCostAsync(itemId, asOf)).UnitCost;
-            _db.StockMovements.Add(new StockMovement
-            {
-                ItemId = itemId,
-                WarehouseId = warehouse.Id,
-                Type = MovementType.SaleConsumption,
-                Qty = -qty,
-                UnitCost = unitCost,
-                SourceDocType = nameof(SaleOrder),
-                SourceDocId = order.Id,
-                BusinessDate = asOf,
-                CreatedBy = userName,
-            });
+            catch (StockException ex) { throw new SaleException(ex.Message); }
+
+            foreach (var a in allocations)
+                _db.StockMovements.Add(new StockMovement
+                {
+                    ItemId = itemId,
+                    WarehouseId = warehouse.Id,
+                    Type = MovementType.SaleConsumption,
+                    Qty = -a.Qty,
+                    UnitCost = a.UnitCost,
+                    BatchNo = a.BatchNo,
+                    ExpiryDate = a.ExpiryDate,
+                    SourceDocType = nameof(SaleOrder),
+                    SourceDocId = order.Id,
+                    BusinessDate = asOf,
+                    CreatedBy = userName,
+                });
         }
 
         _db.SaleOrders.Add(order);
@@ -189,8 +189,8 @@ public class SalePostingService
             _db.StockMovements.Add(new StockMovement
             {
                 ItemId = m.ItemId, WarehouseId = m.WarehouseId, Type = MovementType.CustomerReturn,
-                Qty = -m.Qty, UnitCost = m.UnitCost, SourceDocType = nameof(SaleOrder),
-                SourceDocId = sale.Id, BusinessDate = asOf, CreatedBy = user
+                Qty = -m.Qty, UnitCost = m.UnitCost, BatchNo = m.BatchNo, ExpiryDate = m.ExpiryDate,
+                SourceDocType = nameof(SaleOrder), SourceDocId = sale.Id, BusinessDate = asOf, CreatedBy = user
             });
 
         await _accounting.ReverseDocumentAsync(nameof(SaleOrder), sale.Id, $"Reversal of {sale.Number}: {reason}", user, asOf);

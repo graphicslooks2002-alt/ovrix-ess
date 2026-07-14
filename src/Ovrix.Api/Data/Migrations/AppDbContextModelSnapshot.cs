@@ -865,6 +865,9 @@ namespace Ovrix.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("BatchNo")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime>("BusinessDate")
                         .HasColumnType("TEXT");
 
@@ -872,6 +875,9 @@ namespace Ovrix.Api.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("CreatedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ExpiryDate")
                         .HasColumnType("TEXT");
 
                     b.Property<Guid>("ItemId")

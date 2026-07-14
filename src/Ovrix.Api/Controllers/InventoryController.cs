@@ -16,7 +16,27 @@ public class InventoryController : ControllerBase
     private readonly AppDbContext _db;
     private readonly AccountingService _accounting;
     private readonly AuditService _audit;
-    public InventoryController(AppDbContext db, AccountingService accounting, AuditService audit) { _db = db; _accounting = accounting; _audit = audit; }
+    private readonly StockService _stock;
+    public InventoryController(AppDbContext db, AccountingService accounting, AuditService audit, StockService stock)
+    { _db = db; _accounting = accounting; _audit = audit; _stock = stock; }
+
+    /// <summary>Batch-level on-hand with FEFO expiry status (blueprint §10.2).</summary>
+    [HttpGet("batches")]
+    public async Task<IActionResult> Batches([FromQuery] Guid warehouseId, [FromQuery] int nearDays = 14)
+    {
+        var now = DateTime.UtcNow;
+        var items = await _db.Items.Include(i => i.StockUom).Where(i => i.TrackStock).ToListAsync();
+        var rows = new List<object>();
+        foreach (var it in items)
+            foreach (var b in (await _stock.BatchBalancesAsync(it.Id, warehouseId)).Where(x => x.Qty > 0))
+            {
+                var status = b.ExpiryDate == null ? "None"
+                    : b.ExpiryDate.Value.Date < now.Date ? "Expired"
+                    : b.ExpiryDate.Value.Date <= now.AddDays(nearDays).Date ? "NearExpiry" : "OK";
+                rows.Add(new { it.Sku, Item = it.NameEn, b.BatchNo, b.ExpiryDate, b.Qty, Uom = it.StockUom!.Code, Status = status });
+            }
+        return Ok(rows);
+    }
 
     /// <summary>Stock balances derived from the immutable ledger (blueprint 10.1).</summary>
     [HttpGet("balances")]
@@ -62,8 +82,8 @@ public class InventoryController : ControllerBase
         _db.StockMovements.Add(new StockMovement
         {
             ItemId = r.ItemId, WarehouseId = r.WarehouseId, Type = r.Type,
-            Qty = r.Qty, UnitCost = unitCost, SourceDocType = "ManualAdjust",
-            BusinessDate = DateTime.UtcNow, CreatedBy = User.Identity?.Name
+            Qty = r.Qty, UnitCost = unitCost, BatchNo = r.BatchNo, ExpiryDate = r.ExpiryDate,
+            SourceDocType = "ManualAdjust", BusinessDate = DateTime.UtcNow, CreatedBy = User.Identity?.Name
         });
 
         // GRN receipt refreshes the item latest cost (purchase-price change recosts products).

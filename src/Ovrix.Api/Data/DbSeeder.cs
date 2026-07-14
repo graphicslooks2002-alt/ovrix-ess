@@ -72,13 +72,20 @@ public static class DbSeeder
         recipe.Lines.Add(new RecipeLine { RecipeId = recipe.Id, ComponentItemId = box.Id, Qty = 1m, WastagePct = 0 });
         db.Add(recipe);
 
-        // Opening stock (immutable ledger movements).
-        void Open(Item it, decimal qty) => db.StockMovements.Add(new StockMovement
+        // Opening stock (immutable ledger movements) with batch + expiry for FEFO.
+        void Open(Item it, decimal qty, string? batch, DateTime? expiry) => db.StockMovements.Add(new StockMovement
         {
             ItemId = it.Id, WarehouseId = warehouse.Id, Type = MovementType.OpeningStock,
-            Qty = qty, UnitCost = it.LatestCost, SourceDocType = "Seed", BusinessDate = DateTime.UtcNow.AddDays(-30), CreatedBy = "seed"
+            Qty = qty, UnitCost = it.LatestCost, BatchNo = batch, ExpiryDate = expiry,
+            SourceDocType = "Seed", BusinessDate = DateTime.UtcNow.AddDays(-30), CreatedBy = "seed"
         });
-        Open(flour, 50); Open(cheese, 20); Open(sauce, 15); Open(box, 500); Open(cola, 200);
+        var now = DateTime.UtcNow;
+        Open(flour, 20, "FL-NEAR", now.AddDays(5));    // near expiry — FEFO consumes this first
+        Open(flour, 30, "FL-FRESH", now.AddDays(60));
+        Open(cheese, 20, "CH-01", now.AddDays(20));
+        Open(sauce, 15, "SC-01", now.AddDays(45));
+        Open(box, 500, null, null);                    // packaging: no expiry
+        Open(cola, 200, "CO-01", now.AddDays(120));
 
         // Opening balance journal so the books balance from day one (Dr Inventory / Cr Opening Equity).
         var openingValue = flour.LatestCost * 50 + cheese.LatestCost * 20 + sauce.LatestCost * 15

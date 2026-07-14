@@ -16,4 +16,7 @@ public class StockMovement : Entity
     public string SourceDocType { get; set; } = "";
     public Guid? SourceDocId { get; set; }
     public DateTime BusinessDate { get; set; } = DateTime.UtcNow;
+    // Batch / expiry dimension for FEFO (blueprint §10.2). Null = untracked batch.
+    public string? BatchNo { get; set; }
+    public DateTime? ExpiryDate { get; set; }
 }

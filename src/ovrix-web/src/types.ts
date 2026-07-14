@@ -9,6 +9,7 @@ export interface Costing {
   recipeVersion: number | null; grossProfit: number; marginPct: number; breakEvenPrice: number; taxRatePct: number
 }
 export interface Balance { itemId: string; sku: string; nameEn: string; balance: number; uom: string }
+export interface BatchRow { sku: string; item: string; batchNo: string | null; expiryDate: string | null; qty: number; uom: string; status: string }
 export interface Shift {
   id: string; branchId: string; openingFloat: number; status: string
   openedAt: string; closedAt: string | null; expectedCash: number | null; declaredCash: number | null; difference: number | null

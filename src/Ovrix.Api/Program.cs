@@ -53,7 +53,8 @@ builder.Services.AddScoped<PurchasingService>();
 builder.Services.AddScoped<VoucherService>();
 
 // ---- Web ----
-builder.Services.AddControllers();
+builder.Services.AddControllers().AddJsonOptions(o =>
+    o.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
 builder.Services.AddOpenApi();
 builder.Services.AddCors(o => o.AddPolicy("web", p => p
     .WithOrigins("http://localhost:5173", "http://localhost:3000")

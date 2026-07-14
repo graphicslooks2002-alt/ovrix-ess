@@ -26,7 +26,7 @@ public record CreateItemRequest(
 public record RecipeLineRequest(Guid ComponentItemId, decimal Qty, decimal WastagePct);
 public record CreateRecipeRequest(Guid ItemId, DateTime EffectiveFrom, List<RecipeLineRequest> Lines);
 
-public record StockAdjustRequest(Guid ItemId, Guid WarehouseId, decimal Qty, MovementType Type, decimal UnitCost);
+public record StockAdjustRequest(Guid ItemId, Guid WarehouseId, decimal Qty, MovementType Type, decimal UnitCost, string? BatchNo, DateTime? ExpiryDate);
 
 // ---- Purchasing (blueprint §11) ----
 public record CreateSupplierRequest(string Code, string Name, string Phone, int PaymentTermsDays, decimal TaxRatePct);

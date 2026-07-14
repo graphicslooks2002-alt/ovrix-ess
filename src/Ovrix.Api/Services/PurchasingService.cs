@@ -109,8 +109,8 @@ public class PurchasingService
             _db.StockMovements.Add(new StockMovement
             {
                 ItemId = l.ItemId, WarehouseId = req.WarehouseId, Type = MovementType.GrnReceipt,
-                Qty = l.Qty, UnitCost = unitCost, SourceDocType = nameof(GoodsReceipt),
-                SourceDocId = grn.Id, BusinessDate = asOf, CreatedBy = user
+                Qty = l.Qty, UnitCost = unitCost, BatchNo = l.BatchNo, ExpiryDate = l.ExpiryDate,
+                SourceDocType = nameof(GoodsReceipt), SourceDocId = grn.Id, BusinessDate = asOf, CreatedBy = user
             });
 
             // Purchase-price change recosts products (blueprint §3).
