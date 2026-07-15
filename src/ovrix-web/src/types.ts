@@ -18,6 +18,12 @@ export interface SaleSummary {
   id: string; number: string; channel: string; status: string; grandTotal: number; costTotal: number; grossProfit: number; postedAt: string
 }
 export interface AuditRow { id: string; at: string; user: string; action: string; entityType: string; summary: string }
+export interface ProductionRow {
+  id: string; number: string; item: string; status: string
+  plannedQty: number; actualOutputQty: number; actualWastageQty: number; yieldPct: number
+  standardUnitCost: number; actualUnitCost: number; costVariance: number; wipCost: number
+  recipeVersion: number | null; batchNo: string | null; expiryDate: string | null; quality: string; plannedDate: string
+}
 export interface TaxRuleRow {
   id: string; name: string; type: string; docType: string; itemTaxGroup: string | null
   region: string | null; partyCategory: string | null; rate: number; isInclusive: boolean; isRecoverable: boolean

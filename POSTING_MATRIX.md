@@ -16,6 +16,7 @@ as purchasing, production, tax and cash modules land.
 | 1010 | Bank                       | Asset     | Debit  |
 | 1100 | Accounts Receivable        | Asset     | Debit  |
 | 1200 | Inventory                  | Asset     | Debit  |
+| 1250 | Work in Progress (WIP)     | Asset     | Debit  |
 | 1300 | Input Tax (recoverable)    | Asset     | Debit  |
 | 2000 | Accounts Payable           | Liability | Credit |
 | 2050 | Goods Received Not Invoiced| Liability | Credit |
@@ -126,6 +127,29 @@ One balanced journal for the amount. The cash/bank leg is fixed by voucher type;
 | Bank Receipt | 1010 Bank | counter |
 | Bank Payment | counter | 1010 Bank |
 | Journal | debit account | credit account |
+
+## Production / Central Kitchen (blueprint §12)
+
+Materials are issued into **WIP**, then the finished/semi-finished output is received out of WIP.
+Output is valued at **actual batch cost** (total WIP ÷ actual output), so WIP nets to zero on
+completion and no plug is needed. Yield and cost variance vs the standard recipe are computed and
+stored on the production order for reporting (§12.4).
+
+### 11. Material issue to a production order (`ProductionOrder` released)
+Materials are picked FEFO; each issue writes a `ProductionIssue` movement per batch.
+```
+Dr 1250 Work in Progress    Σ(issued qty × batch cost)
+   Cr 1200 Inventory            Σ(issued qty × batch cost)
+```
+
+### 12. Production receipt / batch completion (`ProductionOrder` completed)
+Output is received with its own batch number, manufacture date and expiry (feeds FEFO).
+```
+Dr 1200 Inventory           wipTotal        (= actual output qty × actual unit cost)
+   Cr 1250 Work in Progress     wipTotal
+```
+Actual unit cost = wipTotal ÷ actual output qty. A low yield therefore raises the unit cost of the
+batch rather than hiding a loss — the yield variance is reported on the order.
 
 ## Controls (§15.4)
 - Journal will not save unless `Σ debit = Σ credit`.

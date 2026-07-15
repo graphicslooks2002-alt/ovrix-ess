@@ -27,6 +27,11 @@ public class Item : Entity
     public string TaxGroup { get; set; } = "STANDARD";
 
     public bool TrackStock { get; set; } = true;
+    /// <summary>
+    /// True = produced in batches and sold from finished stock (bakery/central kitchen), so a sale
+    /// consumes this item itself. False = made to order, so a sale explodes the recipe (restaurant).
+    /// </summary>
+    public bool MakeToStock { get; set; }
     public bool IsActive { get; set; } = true;
 }
 

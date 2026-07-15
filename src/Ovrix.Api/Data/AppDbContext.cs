@@ -41,6 +41,7 @@ public class AppDbContext : DbContext
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<Voucher> Vouchers => Set<Voucher>();
     public DbSet<TaxRule> TaxRules => Set<TaxRule>();
+    public DbSet<ProductionOrder> ProductionOrders => Set<ProductionOrder>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -69,6 +70,7 @@ public class AppDbContext : DbContext
         b.Entity<AuditLog>().HasIndex(a => a.At);
         b.Entity<Voucher>().HasIndex(v => v.Number).IsUnique();
         b.Entity<TaxRule>().HasIndex(t => new { t.Type, t.DocType, t.EffectiveFrom });
+        b.Entity<ProductionOrder>().HasIndex(p => p.Number).IsUnique();
         b.Entity<Supplier>().HasIndex(s => s.Code).IsUnique();
         b.Entity<PurchaseOrder>().HasIndex(p => p.Number).IsUnique();
         b.Entity<PurchaseOrder>().HasMany(p => p.Lines).WithOne().HasForeignKey(l => l.PurchaseOrderId);

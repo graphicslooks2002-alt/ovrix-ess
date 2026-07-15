@@ -10,6 +10,7 @@ public static class Coa
     public const string Bank = "1010";
     public const string AccountsReceivable = "1100";
     public const string Inventory = "1200";
+    public const string Wip = "1250";
     public const string InputTax = "1300";
     public const string AccountsPayable = "2000";
     public const string Grni = "2050";

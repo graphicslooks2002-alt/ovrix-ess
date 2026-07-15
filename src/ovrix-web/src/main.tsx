@@ -11,6 +11,7 @@ import Inventory from './pages/Inventory'
 import Sales from './pages/Sales'
 import Accounting from './pages/Accounting'
 import Purchasing from './pages/Purchasing'
+import Production from './pages/Production'
 import Vouchers from './pages/Vouchers'
 import Tax from './pages/Tax'
 import Audit from './pages/Audit'
@@ -32,6 +33,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="inventory" element={<Inventory />} />
             <Route path="sales" element={<Sales />} />
             <Route path="purchasing" element={<Purchasing />} />
+            <Route path="production" element={<Production />} />
             <Route path="accounting" element={<Accounting />} />
             <Route path="vouchers" element={<Vouchers />} />
             <Route path="tax" element={<Tax />} />

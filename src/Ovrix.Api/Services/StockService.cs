@@ -87,6 +87,15 @@ public class StockService
     private async Task ExplodeInternal(Guid itemId, decimal qty, DateTime asOf,
         List<(Guid, decimal)> acc, HashSet<Guid> visited)
     {
+        // Make-to-stock items are produced in batches, so a sale consumes the finished item itself
+        // rather than re-exploding its recipe (which production already consumed).
+        var item = await _db.Items.FirstOrDefaultAsync(i => i.Id == itemId);
+        if (item is { MakeToStock: true })
+        {
+            acc.Add((itemId, qty));
+            return;
+        }
+
         var recipe = await _db.Recipes
             .Include(r => r.Lines)
             .Where(r => r.ItemId == itemId && r.Status != RecipeStatus.Draft

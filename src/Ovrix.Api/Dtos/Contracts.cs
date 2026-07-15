@@ -47,6 +47,13 @@ public record CreateInvoiceRequest(Guid PurchaseOrderId, Guid GoodsReceiptId, bo
 
 public record PayRequest(Guid SupplierId, Guid? InvoiceId, decimal Amount, PaymentMethod Method);
 
+// ---- Production / central kitchen (blueprint §12) ----
+public record CreateProductionRequest(Guid ItemId, Guid WarehouseId, Guid? BranchId, decimal PlannedQty, DateTime? PlannedDate);
+public record CompleteProductionRequest(
+    decimal ActualOutputQty, decimal ActualWastageQty, decimal LabourMinutes,
+    string? Line, string? Shift, QualityStatus Quality, string? VarianceReason,
+    string? BatchNo, DateTime? ExpiryDate);
+
 // ---- Tax engine (blueprint §13) ----
 public record CreateTaxRuleRequest(
     string Name, TaxType Type, TaxDocType DocType,

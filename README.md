@@ -68,8 +68,10 @@ The database is created and **seeded automatically** on first backend start
 ### Seeded demo data
 - Org → Company → **Main Branch** → **Main Store** warehouse (no negative stock).
 - Raw materials: Flour, Cheese, Pizza Sauce; Packaging: Pizza Box.
-- **Margherita Pizza (M)** — finished product with a **locked recipe v1**.
+- **Margherita Pizza (M)** — finished product, **locked recipe v1**, made to order (a sale explodes the recipe).
+- **Chocolate Cake** — finished product, **make-to-stock**: produced in batches via Production, then sold from finished stock.
 - **Cola** — resale item (no recipe).
+- Tax rules: standard 16%, zero-rated, exempt (sales) + standard input tax (purchase).
 - Opening stock loaded via ledger movements.
 
 ---
@@ -88,6 +90,7 @@ The database is created and **seeded automatically** on first backend start
 | — | **Vouchers** — Cash/Bank Receipt & Payment, Journal → GL | `Vouchers` page · `VoucherService` |
 | 4 | **Batch/expiry FEFO** — sales consume earliest-expiry batch, expired blocked | `Inventory` page · `StockService.AllocateFefoAsync` |
 | 3 | **Tax engine** — configurable effective-dated rules; old txns keep their rule version | `Tax` page · `TaxEngine` |
+| — | **Production** — plan → issue to WIP → actual output, yield + cost variance | `Production` page · `ProductionService` |
 | — | **Immutable stock ledger** — balances derived from movements | `Inventory` page · `StockMovement` |
 | — | **Immutable journal ledger** — every doc posts balanced Dr/Cr | `JournalEntry` · [POSTING_MATRIX.md](POSTING_MATRIX.md) |
 | — | **Sale-time cost snapshot** — profit frozen at sale | `SaleLine.UnitCostSnapshot` |
@@ -169,6 +172,9 @@ GET  /api/vouchers | POST /api/vouchers          (cash/bank/journal → GL)
 GET  /api/audit?action=&take=       (immutable audit trail; Admin/Manager)
 GET  /api/tax/rules | POST /api/tax/rules        (new effective-dated rule version; Admin)
 GET  /api/tax/resolve?taxGroup=&docType=&date=   (preview which rule applies)
+GET  /api/production/orders | POST /api/production/orders
+POST /api/production/orders/{id}/release         (issue materials FEFO -> WIP)
+POST /api/production/orders/{id}/complete        (actual output -> batch receipt + variance)
 ```
 
 ---
@@ -186,7 +192,7 @@ Aligned to blueprint delivery phases (§23). Built = ✅.
 - ✅ Batch/expiry: batch-tagged stock ledger, **FEFO** consumption, expired-batch block, near-expiry status
 - ✅ Tax engine: configurable effective-dated rules by doc/tax-group/branch/region/party, inclusive or exclusive, recoverable flag, rule-version snapshot on every sale line
 - ⬜ Purchasing depth: RFQ / rate comparison, landed cost allocation, supplier scorecard
-- ⬜ Production / central kitchen: batches, yield, wastage variance
+- ✅ Production / central kitchen: production orders, FEFO material issue into WIP, actual batch cost, yield + cost variance, batch/expiry output, make-to-stock vs make-to-order items
 - ⬜ Tax depth: withholding certificates, tax ledgers/returns, government portal adapter
 - ⬜ Accounting depth: AP/AR sub-ledgers, period close, fixed assets, consolidation
 - ⬜ Offline-first POS (SQLite) + sync dashboard
@@ -196,6 +202,8 @@ Aligned to blueprint delivery phases (§23). Built = ✅.
 - No maker-checker separation yet; same user can approve a PO they created.
 - Purchasing has three-way match but no RFQ/rate comparison, landed-cost allocation or supplier scorecard.
 - Sale reversal is full void only; partial line returns not yet supported.
+- COGS on a sale is valued at the standard recipe cost, while the stock ledger relieves the actual batch cost — these can differ for produced/FEFO batches.
+- Production covers plan → issue → receive; no material reservation, rework, or branch dispatch/receipt yet.
 - Payment is cash-assumed on sales (posts to Cash); no split tender / customer AR persistence yet.
 - Accounting has GL + statements + reversals but no period close yet.
 - Tax engine covers sales; purchase invoices still take their rate from the PO line, and withholding/advance tax, tax ledgers and return reports are not built.

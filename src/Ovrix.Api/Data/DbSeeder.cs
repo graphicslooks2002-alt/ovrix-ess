@@ -20,6 +20,7 @@ public static class DbSeeder
         // Chart of Accounts (POSTING_MATRIX.md).
         Account A(string code, string name, AccountType type) { var a = new Account { Code = code, Name = name, Type = type }; db.Accounts.Add(a); return a; }
         var acInventory = A(Coa.Inventory, "Inventory", AccountType.Asset);
+        A(Coa.Wip, "Work in Progress", AccountType.Asset);
         var acOpening = A(Coa.OpeningEquity, "Opening Balance Equity", AccountType.Equity);
         A(Coa.Cash, "Cash on Hand", AccountType.Asset);
         A(Coa.PettyCash, "Petty Cash", AccountType.Asset);
@@ -46,6 +47,7 @@ public static class DbSeeder
         var flour = Raw("RM-FLOUR", "Flour", kg.Id, 150m);
         var cheese = Raw("RM-CHEESE", "Cheese", kg.Id, 900m);
         var sauce = Raw("RM-SAUCE", "Pizza Sauce", kg.Id, 400m);
+        var sugar = Raw("RM-SUGAR", "Sugar", kg.Id, 200m);
         var box = new Item { Sku = "PK-BOX", NameEn = "Pizza Box", NameUr = "پیزا باکس", Type = ItemType.Packaging, StockUomId = pcs.Id, LatestCost = 25m, StandardCost = 25m, TrackStock = true };
 
         // Finished product (costed by recipe).
@@ -54,7 +56,10 @@ public static class DbSeeder
         // Resale item (costed by its own purchase cost, no recipe).
         var cola = new Item { Sku = "RS-COLA", NameEn = "Cola 345ml", NameUr = "کولا", Type = ItemType.Resale, StockUomId = pcs.Id, SellingPrice = 120m, LatestCost = 70m, StandardCost = 70m, TaxRatePct = 16m, TrackStock = true };
 
-        db.AddRange(flour, cheese, sauce, box, pizza, cola);
+        // Bakery item: produced in batches and sold from finished stock (central-kitchen flow).
+        var cake = new Item { Sku = "FG-CAKE", NameEn = "Chocolate Cake", NameUr = "چاکلیٹ کیک", Type = ItemType.Finished, StockUomId = pcs.Id, SellingPrice = 1200m, TaxRatePct = 16m, TrackStock = true, MakeToStock = true };
+
+        db.AddRange(flour, cheese, sauce, sugar, box, pizza, cola, cake);
 
         // Locked recipe for the pizza (qty in the component's stock UOM).
         var recipe = new Recipe
@@ -72,6 +77,21 @@ public static class DbSeeder
         recipe.Lines.Add(new RecipeLine { RecipeId = recipe.Id, ComponentItemId = box.Id, Qty = 1m, WastagePct = 0 });
         db.Add(recipe);
 
+        // Locked recipe for the cake (produced in batches, then sold from stock).
+        var cakeRecipe = new Recipe
+        {
+            ItemId = cake.Id,
+            Version = 1,
+            Status = RecipeStatus.Locked,
+            EffectiveFrom = DateTime.UtcNow.AddDays(-30),
+            ApprovedBy = "seed",
+            ApprovedAt = DateTime.UtcNow.AddDays(-30),
+        };
+        cakeRecipe.Lines.Add(new RecipeLine { RecipeId = cakeRecipe.Id, ComponentItemId = flour.Id, Qty = 0.400m, WastagePct = 5 });
+        cakeRecipe.Lines.Add(new RecipeLine { RecipeId = cakeRecipe.Id, ComponentItemId = sugar.Id, Qty = 0.250m, WastagePct = 2 });
+        cakeRecipe.Lines.Add(new RecipeLine { RecipeId = cakeRecipe.Id, ComponentItemId = box.Id, Qty = 1m, WastagePct = 0 });
+        db.Add(cakeRecipe);
+
         // Opening stock (immutable ledger movements) with batch + expiry for FEFO.
         void Open(Item it, decimal qty, string? batch, DateTime? expiry) => db.StockMovements.Add(new StockMovement
         {
@@ -84,12 +104,13 @@ public static class DbSeeder
         Open(flour, 30, "FL-FRESH", now.AddDays(60));
         Open(cheese, 20, "CH-01", now.AddDays(20));
         Open(sauce, 15, "SC-01", now.AddDays(45));
+        Open(sugar, 40, "SG-01", now.AddDays(180));
         Open(box, 500, null, null);                    // packaging: no expiry
         Open(cola, 200, "CO-01", now.AddDays(120));
 
         // Opening balance journal so the books balance from day one (Dr Inventory / Cr Opening Equity).
         var openingValue = flour.LatestCost * 50 + cheese.LatestCost * 20 + sauce.LatestCost * 15
-                           + box.LatestCost * 500 + cola.LatestCost * 200;
+                           + sugar.LatestCost * 40 + box.LatestCost * 500 + cola.LatestCost * 200;
         var opening = new JournalEntry
         {
             Number = "JE-OPENING-0001", EntryDate = DateTime.UtcNow.AddDays(-30),
