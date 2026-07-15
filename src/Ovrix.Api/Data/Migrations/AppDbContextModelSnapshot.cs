@@ -360,6 +360,10 @@ namespace Ovrix.Api.Data.Migrations
                     b.Property<Guid>("StockUomId")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("TaxGroup")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<decimal>("TaxRatePct")
                         .HasPrecision(18, 4)
                         .HasColumnType("TEXT");
@@ -773,6 +777,12 @@ namespace Ovrix.Api.Data.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("TaxRuleId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("TaxRuleVersion")
+                        .HasColumnType("INTEGER");
+
                     b.Property<decimal>("UnitCostSnapshot")
                         .HasPrecision(18, 4)
                         .HasColumnType("TEXT");
@@ -1089,6 +1099,72 @@ namespace Ovrix.Api.Data.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("SupplierPayments");
+                });
+
+            modelBuilder.Entity("Ovrix.Api.Domain.TaxRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("DocType")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("EffectiveFrom")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("EffectiveTo")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsInclusive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsRecoverable")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ItemTaxGroup")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PartyCategory")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Priority")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Region")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Type", "DocType", "EffectiveFrom");
+
+                    b.ToTable("TaxRules");
                 });
 
             modelBuilder.Entity("Ovrix.Api.Domain.Uom", b =>

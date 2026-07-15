@@ -106,6 +106,15 @@ public static class DbSeeder
 
         db.Suppliers.Add(new Supplier { Code = "SUP01", Name = "Fresh Foods Distributors", Phone = "0300-1234567", PaymentTermsDays = 30, TaxRatePct = 16 });
 
+        // Tax rules (blueprint §13) — configurable + effective-dated, never hard-coded.
+        var from = DateTime.UtcNow.AddYears(-1);
+        db.TaxRules.AddRange(
+            new TaxRule { Name = "Sales tax standard", Type = TaxType.SalesTax, DocType = TaxDocType.Sale, ItemTaxGroup = "STANDARD", Rate = 16, IsInclusive = false, IsRecoverable = true, EffectiveFrom = from, CreatedBy = "seed" },
+            new TaxRule { Name = "Sales tax zero-rated", Type = TaxType.SalesTax, DocType = TaxDocType.Sale, ItemTaxGroup = "ZERO", Rate = 0, IsInclusive = false, IsRecoverable = true, EffectiveFrom = from, CreatedBy = "seed" },
+            new TaxRule { Name = "Sales tax exempt", Type = TaxType.SalesTax, DocType = TaxDocType.Sale, ItemTaxGroup = "EXEMPT", Rate = 0, IsInclusive = false, IsRecoverable = false, EffectiveFrom = from, CreatedBy = "seed" },
+            new TaxRule { Name = "Input tax standard", Type = TaxType.SalesTax, DocType = TaxDocType.Purchase, ItemTaxGroup = "STANDARD", Rate = 16, IsInclusive = false, IsRecoverable = true, EffectiveFrom = from, CreatedBy = "seed" }
+        );
+
         await db.SaveChangesAsync();
     }
 

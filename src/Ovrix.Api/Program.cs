@@ -51,6 +51,7 @@ builder.Services.AddScoped<AccountingService>();
 builder.Services.AddScoped<SalePostingService>();
 builder.Services.AddScoped<PurchasingService>();
 builder.Services.AddScoped<VoucherService>();
+builder.Services.AddScoped<TaxEngine>();
 
 // ---- Web ----
 builder.Services.AddControllers().AddJsonOptions(o =>

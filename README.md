@@ -87,6 +87,7 @@ The database is created and **seeded automatically** on first backend start
 | — | **Void / return** — reverse a posted sale (stock + journal rolled back) | `Sales` page · `SalePostingService.ReverseAsync` |
 | — | **Vouchers** — Cash/Bank Receipt & Payment, Journal → GL | `Vouchers` page · `VoucherService` |
 | 4 | **Batch/expiry FEFO** — sales consume earliest-expiry batch, expired blocked | `Inventory` page · `StockService.AllocateFefoAsync` |
+| 3 | **Tax engine** — configurable effective-dated rules; old txns keep their rule version | `Tax` page · `TaxEngine` |
 | — | **Immutable stock ledger** — balances derived from movements | `Inventory` page · `StockMovement` |
 | — | **Immutable journal ledger** — every doc posts balanced Dr/Cr | `JournalEntry` · [POSTING_MATRIX.md](POSTING_MATRIX.md) |
 | — | **Sale-time cost snapshot** — profit frozen at sale | `SaleLine.UnitCostSnapshot` |
@@ -166,6 +167,8 @@ POST /api/purchasing/payments       (pay supplier → clears AP)
 POST /api/sales/{id}/reverse        (void / full return; manager)
 GET  /api/vouchers | POST /api/vouchers          (cash/bank/journal → GL)
 GET  /api/audit?action=&take=       (immutable audit trail; Admin/Manager)
+GET  /api/tax/rules | POST /api/tax/rules        (new effective-dated rule version; Admin)
+GET  /api/tax/resolve?taxGroup=&docType=&date=   (preview which rule applies)
 ```
 
 ---
@@ -181,9 +184,10 @@ Aligned to blueprint delivery phases (§23). Built = ✅.
 - ✅ Purchasing: supplier, PO → GRN (GRNI clearing) → supplier invoice **three-way match** → payment; auto GL + price variance
 - ✅ Controls: immutable **audit trail**, sale **void/return** (reversing entries), **discount approval** limit, cash/bank/journal **vouchers**
 - ✅ Batch/expiry: batch-tagged stock ledger, **FEFO** consumption, expired-batch block, near-expiry status
+- ✅ Tax engine: configurable effective-dated rules by doc/tax-group/branch/region/party, inclusive or exclusive, recoverable flag, rule-version snapshot on every sale line
 - ⬜ Purchasing depth: RFQ / rate comparison, landed cost allocation, supplier scorecard
 - ⬜ Production / central kitchen: batches, yield, wastage variance
-- ⬜ Tax engine: configurable effective-dated rules, ledgers, returns
+- ⬜ Tax depth: withholding certificates, tax ledgers/returns, government portal adapter
 - ⬜ Accounting depth: AP/AR sub-ledgers, period close, fixed assets, consolidation
 - ⬜ Offline-first POS (SQLite) + sync dashboard
 - ⬜ Dashboards, alerts, BI, multi-branch consolidation
@@ -194,6 +198,6 @@ Aligned to blueprint delivery phases (§23). Built = ✅.
 - Sale reversal is full void only; partial line returns not yet supported.
 - Payment is cash-assumed on sales (posts to Cash); no split tender / customer AR persistence yet.
 - Accounting has GL + statements + reversals but no period close yet.
-- Tax is a flat per-item rate; the configurable effective-dated engine (§13) is not built.
+- Tax engine covers sales; purchase invoices still take their rate from the PO line, and withholding/advance tax, tax ledgers and return reports are not built.
 - JWT signing key in `appsettings.json` is a dev placeholder — move to a secret store.
 - Transitive NuGet advisories on `Microsoft.OpenApi` / `SQLitePCLRaw` — bump before prod.

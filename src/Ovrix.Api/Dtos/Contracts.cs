@@ -47,5 +47,11 @@ public record CreateInvoiceRequest(Guid PurchaseOrderId, Guid GoodsReceiptId, bo
 
 public record PayRequest(Guid SupplierId, Guid? InvoiceId, decimal Amount, PaymentMethod Method);
 
+// ---- Tax engine (blueprint §13) ----
+public record CreateTaxRuleRequest(
+    string Name, TaxType Type, TaxDocType DocType,
+    string? ItemTaxGroup, Guid? BranchId, string? Region, string? PartyCategory,
+    decimal Rate, bool IsInclusive, bool IsRecoverable, DateTime EffectiveFrom, int Priority);
+
 // ---- Vouchers (blueprint §14.2) ----
 public record CreateVoucherRequest(VoucherType Type, decimal Amount, string CounterAccountCode, string? OtherAccountCode, string Memo, Guid? BranchId);

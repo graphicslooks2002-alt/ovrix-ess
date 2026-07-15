@@ -21,10 +21,11 @@ public class SalePostingService
     private readonly StockService _stock;
     private readonly AccountingService _accounting;
     private readonly AuditService _audit;
+    private readonly TaxEngine _tax;
 
-    public SalePostingService(AppDbContext db, CostingService costing, StockService stock, AccountingService accounting, AuditService audit)
+    public SalePostingService(AppDbContext db, CostingService costing, StockService stock, AccountingService accounting, AuditService audit, TaxEngine tax)
     {
-        _db = db; _costing = costing; _stock = stock; _accounting = accounting; _audit = audit;
+        _db = db; _costing = costing; _stock = stock; _accounting = accounting; _audit = audit; _tax = tax;
     }
 
     public async Task<SaleOrder> PostAsync(PostSaleRequest req, string? userName, bool discountApproved = false)
@@ -71,7 +72,21 @@ public class SalePostingService
             }
 
             var net = gross - l.LineDiscount;
-            var tax = decimal.Round(net * item.TaxRatePct / 100m, 4);
+
+            // Tax comes from the configurable engine, never a hard-coded rate (blueprint §13.1).
+            var tr = await _tax.ResolveForItemAsync(item, TaxDocType.Sale, asOf, req.BranchId);
+            decimal tax, revenue;
+            if (tr.IsInclusive)
+            {
+                revenue = decimal.Round(net / (1 + tr.Rate / 100m), 4);   // strip tax out of the price
+                tax = decimal.Round(net - revenue, 4);
+            }
+            else
+            {
+                revenue = net;
+                tax = decimal.Round(net * tr.Rate / 100m, 4);
+            }
+
             var cost = await _costing.ComputeUnitCostAsync(item.Id, asOf);
 
             var line = new SaleLine
@@ -81,16 +96,19 @@ public class SalePostingService
                 Qty = l.Qty,
                 UnitPrice = unitPrice,
                 LineDiscount = l.LineDiscount,
-                TaxRatePct = item.TaxRatePct,
+                TaxRatePct = tr.Rate,
                 TaxAmount = tax,
-                LineTotal = decimal.Round(net + tax, 4),
+                LineTotal = decimal.Round(tr.IsInclusive ? net : net + tax, 4),
+                TaxRuleId = tr.RuleId,
+                TaxRuleVersion = tr.Version,
                 UnitCostSnapshot = cost.UnitCost,
                 LineCost = decimal.Round(cost.UnitCost * l.Qty, 4),
                 RecipeVersionSnapshot = cost.RecipeVersion,
             };
             order.Lines.Add(line);
 
-            order.SubTotal += gross;
+            // SubTotal is tax-exclusive revenue + discount, so (SubTotal - DiscountTotal) is always net revenue.
+            order.SubTotal += revenue + l.LineDiscount;
             order.DiscountTotal += l.LineDiscount;
             order.TaxTotal += tax;
             order.CostTotal += line.LineCost;

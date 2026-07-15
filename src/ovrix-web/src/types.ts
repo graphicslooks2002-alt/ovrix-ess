@@ -18,6 +18,11 @@ export interface SaleSummary {
   id: string; number: string; channel: string; status: string; grandTotal: number; costTotal: number; grossProfit: number; postedAt: string
 }
 export interface AuditRow { id: string; at: string; user: string; action: string; entityType: string; summary: string }
+export interface TaxRuleRow {
+  id: string; name: string; type: string; docType: string; itemTaxGroup: string | null
+  region: string | null; partyCategory: string | null; rate: number; isInclusive: boolean; isRecoverable: boolean
+  effectiveFrom: string; effectiveTo: string | null; priority: number; version: number; isActive: boolean
+}
 export interface AccountRow { id: string; code: string; name: string; type: string }
 export interface VoucherRow { id: string; number: string; type: string; date: string; amount: number; debitAccountCode: string; creditAccountCode: string; memo: string }
 export interface TrialBalance {

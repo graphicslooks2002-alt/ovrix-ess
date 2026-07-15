@@ -21,7 +21,10 @@ public class Item : Entity
     public decimal StandardCost { get; set; }
     /// <summary>Latest estimated cost from most recent purchase (blueprint 7.6).</summary>
     public decimal LatestCost { get; set; }
+    /// <summary>Fallback rate used only when no tax rule matches (legacy/simple items).</summary>
     public decimal TaxRatePct { get; set; }
+    /// <summary>Tax group the tax engine resolves rules against (blueprint §13.2), e.g. STANDARD / ZERO / EXEMPT.</summary>
+    public string TaxGroup { get; set; } = "STANDARD";
 
     public bool TrackStock { get; set; } = true;
     public bool IsActive { get; set; } = true;

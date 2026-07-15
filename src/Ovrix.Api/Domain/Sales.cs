@@ -47,6 +47,9 @@ public class SaleLine : Entity
     public decimal TaxRatePct { get; set; }
     public decimal TaxAmount { get; set; }
     public decimal LineTotal { get; set; }
+    /// <summary>Tax rule that applied at sale time — historical transactions keep their rule version (§13).</summary>
+    public Guid? TaxRuleId { get; set; }
+    public int? TaxRuleVersion { get; set; }
     // Permanent cost snapshot (blueprint 7.7).
     public decimal UnitCostSnapshot { get; set; }
     public decimal LineCost { get; set; }

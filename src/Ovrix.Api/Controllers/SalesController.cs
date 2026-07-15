@@ -114,7 +114,8 @@ public class SalesController : ControllerBase
             s.GrandTotal, s.CostTotal, s.GrossProfit, s.PostedAt,
             Lines = s.Lines.Select(l => new
             {
-                Item = l.Item!.NameEn, l.Qty, l.UnitPrice, l.LineDiscount, l.TaxAmount,
+                Item = l.Item!.NameEn, l.Qty, l.UnitPrice, l.LineDiscount,
+                l.TaxRatePct, l.TaxAmount, l.TaxRuleId, l.TaxRuleVersion,
                 l.LineTotal, l.UnitCostSnapshot, l.LineCost, l.RecipeVersionSnapshot
             })
         });

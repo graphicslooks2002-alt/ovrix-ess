@@ -12,6 +12,7 @@ import Sales from './pages/Sales'
 import Accounting from './pages/Accounting'
 import Purchasing from './pages/Purchasing'
 import Vouchers from './pages/Vouchers'
+import Tax from './pages/Tax'
 import Audit from './pages/Audit'
 
 function Protected({ children }: { children: ReactNode }) {
@@ -33,6 +34,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="purchasing" element={<Purchasing />} />
             <Route path="accounting" element={<Accounting />} />
             <Route path="vouchers" element={<Vouchers />} />
+            <Route path="tax" element={<Tax />} />
             <Route path="audit" element={<Audit />} />
           </Route>
         </Routes>
